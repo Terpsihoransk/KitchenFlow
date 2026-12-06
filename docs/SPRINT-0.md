@@ -1,7 +1,7 @@
 # KitchenFlow — Sprint 0
 
 **Статус:** каркас собран · 06.12.2026
-**Среда:** Pixel 6, Android 16, 1080×2400, debug-сборка
+**Среда:** JDK 25, Pixel 6, Android 16, 1080×2400, debug-сборка
 **Сборка:** `.\gradlew.bat :app:assembleDebug` — успешно
 **Тесты:** `.\gradlew.bat :app:testDebugUnitTest` — 3/3
 

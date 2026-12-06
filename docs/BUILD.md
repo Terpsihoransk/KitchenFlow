@@ -2,7 +2,7 @@
 
 ## 1. Что нужно
 
-- Android Studio или JDK 17+.
+- Android Studio или JDK 25. Проект собирается на JDK 25, language level и Kotlin target — 25.
 - Android SDK с платформой 37 и build-tools 37.
 - Firebase-проект для входа и данных.
 - Node.js 20 — для Cloud Functions и эмулятора.
@@ -26,13 +26,13 @@ sdk.dir=C\:\\Users\\arsen\\AppData\\Local\\Android\\Sdk
 4. Включите Authentication → Google.
 5. Создайте Firestore в тестовом режиме, затем задеплойте правила из `firestore.rules`.
 6. Скачайте `google-services.json` в `android/app/google-services.json`.
-7. Создайте Web OAuth client ID и положите его в `android/gradle.properties`:
+7. Web OAuth client ID пока можно не задавать: оставьте строку `KITCHENFLOW_WEB_CLIENT_ID` закомментированной в `android/gradle.properties`. Для реального входа добавьте позже:
 
 ```properties
 KITCHENFLOW_WEB_CLIENT_ID=1234567890-xxxxxxxx.apps.googleusercontent.com
 ```
 
-Без `google-services.json` проект собирается, но вход отключён. В debug-сборке доступен демо-режим.
+Без `google-services.json` и Web Client ID проект собирается, но вход отключён. В debug-сборке доступен демо-режим.
 
 ## 4. Сборка
 

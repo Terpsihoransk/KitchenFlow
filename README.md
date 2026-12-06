@@ -77,7 +77,7 @@ Android-приложение для планирования покупок на
 
 ## Стек
 
-- Kotlin 2.3.x, AGP 9.2, KSP
+- Kotlin 2.3.x, JDK 25, AGP 9.2, KSP
 - Compose BOM 2026.04.01, Material 3, Navigation Compose
 - Hilt, Coroutines, Flow
 - Credential Manager + Firebase Auth
