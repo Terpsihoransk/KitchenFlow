@@ -1,0 +1,556 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KitchenFlow — три направления дизайна, v2</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{background:#E6E4DF}
+body{font:14px/1.45 Arial,Helvetica,sans-serif;color:#1c1c1a;-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+
+/* ---------- страница ---------- */
+.page{width:1730px;margin:0 auto;padding:56px 40px 72px}
+.page.only{padding:40px}
+.intro h1{font:700 36px/42px Arial,sans-serif;margin-bottom:12px}
+.intro p{font-size:16px;line-height:24px;color:#3e3e39;max-width:980px}
+.intro p+p{margin-top:8px}
+.dir{margin-top:64px}
+.grid{display:grid;grid-template-columns:repeat(4,390px);gap:44px 30px;align-items:start}
+.info{grid-column:4;grid-row:1 / span 2;padding-top:4px}
+.kicker{font:700 12px/16px Arial,sans-serif;letter-spacing:1.2px;text-transform:uppercase;color:#5b5b55;margin-bottom:8px}
+.info h2{font-family:var(--hf);font-weight:800;font-size:46px;line-height:48px;margin-bottom:14px;letter-spacing:-.5px}
+.info .char{font-size:15px;line-height:23px;color:#33332f;margin-bottom:18px}
+.swt{display:grid;grid-template-columns:repeat(3,1fr);gap:12px 8px;margin-bottom:20px}
+.swt i{display:block;height:40px;border:1px solid rgba(0,0,0,.14)}
+.swt span{display:block;font-size:11px;line-height:15px;color:#4a4a45;margin-top:4px}
+.swt b{font-weight:700;color:#222}
+.info dl{font-size:13px;line-height:19px;color:#33332f}
+.info dt{font-weight:700;margin-top:12px}
+.info dd{margin:0}
+.cell{display:flex;flex-direction:column;gap:10px}
+.cap{font-size:13px;line-height:18px;color:#2e2e2a}
+.cap b{font-weight:700}
+.states{grid-column:1/-1;margin-top:8px}
+.states h3{font:700 18px/24px Arial,sans-serif;margin-bottom:14px}
+.frags{display:grid;grid-template-columns:repeat(4,390px);gap:30px;align-items:start}
+
+.compare{margin-top:80px;background:#FBFAF7;padding:36px 40px;border:1px solid #d6d2c8}
+.compare h2{font:700 26px/30px Arial,sans-serif;margin-bottom:18px}
+.compare table{width:100%;border-collapse:collapse;font-size:13.5px;line-height:19px}
+.compare th,.compare td{border-top:1px solid #d6d2c8;padding:12px 10px;text-align:left;vertical-align:top}
+.compare th{font-size:12px;letter-spacing:.6px;text-transform:uppercase;color:#5b5b55;border-top:0}
+.compare td b{font-size:16px;margin-right:6px}
+.compare tr.total td{font-weight:700;font-size:15px;border-top:2px solid #1c1c1a}
+.verdict{margin-top:20px;font-size:15px;line-height:24px;max-width:1180px}
+.verdict b{font-weight:700}
+
+/* ---------- общий каркас экрана (геометрия и цвет берутся из переменных направления) ---------- */
+.scr,.frag{position:relative;width:390px;overflow:hidden;background:var(--bg);color:var(--ink);font-family:var(--bf);font-size:14px;line-height:19px;text-align:left;box-shadow:0 0 0 1px rgba(0,0,0,.12)}
+.scr{height:844px}
+.frag{height:var(--fh,300px)}
+.sb{height:36px;display:flex;justify-content:space-between;align-items:center;padding:0 26px;font:600 13px var(--bf)}
+.app{position:absolute;top:36px;left:0;right:0;bottom:96px;padding:0 20px;overflow:hidden}
+.app.rcp{bottom:180px}
+.app.pl{bottom:164px}
+.frag .app{position:static;padding:12px 20px 0;overflow:visible}
+
+.topbar{display:flex;justify-content:space-between;align-items:center;height:44px;font:600 12px var(--bf);color:var(--sub)}
+.brand{font:var(--brand);color:var(--ink)}
+.date{font:var(--datef);color:var(--date-fg,var(--sub))}
+.ttl{display:flex;justify-content:space-between;align-items:baseline;margin:6px 0 16px}
+.ttl h1{font:var(--h1)}
+.fam{font:600 12px var(--bf);color:var(--sub)}
+
+.prog{position:relative;display:grid;grid-template-columns:1fr auto;align-items:end;margin-bottom:14px;padding:var(--prog-pad,0);background:var(--prog-bg,transparent);border-radius:var(--r-card);color:var(--prog-fg,var(--ink))}
+.plab{font:600 12px var(--bf);color:var(--prog-sub,var(--sub))}
+.pnum{font:var(--num)}
+.pnum small{font-size:16px;font-weight:600}
+.psub{font:600 13px var(--bf);color:var(--prog-sub,var(--sub));padding-bottom:4px}
+.pbar{grid-column:1/-1;position:relative;height:var(--pbar-h,8px);margin-top:12px;border-radius:var(--r-pbar,8px);background:var(--pbar-track,var(--line));overflow:hidden}
+.pbar i{position:absolute;left:0;top:0;bottom:0;background:var(--pbar-fill,var(--accent))}
+
+.chips{display:flex;gap:8px;margin-bottom:14px}
+.chip{padding:7px 12px;font:600 13px var(--bf);white-space:nowrap;border-radius:var(--r-chip);background:var(--chip-bg);color:var(--ink);border:var(--chip-bw,0) solid var(--line-s)}
+.chip.on{background:var(--chip-on-bg);color:var(--chip-on-fg)}
+
+.card{background:var(--card-bg);box-shadow:var(--card-sh);border:var(--card-bd,0) solid var(--line);border-radius:var(--r-card);padding:0 var(--card-px,0);margin-bottom:12px}
+.grp{display:flex;justify-content:space-between;align-items:center;padding:14px 0 8px;font:var(--grp-f);text-transform:var(--grp-tt,none);color:var(--sub)}
+.grp .gn{font:600 12px var(--bf);color:var(--sub)}
+
+.row{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-top:var(--row-bd,1px solid var(--line))}
+.cb{flex:none;width:24px;height:24px;margin-top:1px;display:grid;place-items:center;border:2px solid var(--cb-bd);border-radius:var(--r-cb);background:var(--cb-bg)}
+.cb svg{display:none;width:14px;height:14px;stroke:var(--cb-ck);stroke-width:2.6}
+.cb.on{background:var(--done);border-color:var(--done)}
+.cb.on svg{display:block}
+.rb{flex:1;min-width:0}
+.ln1{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:6px}
+.name{font:var(--name-f)}
+.qty{font:var(--qty-f);color:var(--sub);white-space:nowrap}
+.bl{font:600 12px var(--bf);color:var(--sub)}
+.row.done .name{text-decoration:line-through;text-decoration-thickness:1.5px;color:var(--sub)}
+.tags{display:flex;flex-wrap:wrap;gap:5px;margin-top:7px}
+.tag{font:var(--tag-f,700 10.5px/14px var(--bf));padding:2px 7px;border-radius:var(--r-tag);white-space:nowrap;border:var(--tag-bw,0) solid currentColor}
+.t-borsch{background:#FBE6DB;color:#A45236}
+.t-salad{background:#DFF2E7;color:#2C6A4C}
+.t-pasta{background:#EDE7F9;color:#68509B}
+.t-base{background:#E4EEE0;color:#4A6B42}
+.t-hand{background:#EEECE7;color:#5B6358}
+.tag.more{background:#E6E3DC;color:#4d534c}
+.sv{font:500 12px var(--bf);color:var(--sub)}
+.cf{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin-top:8px;font:600 12px var(--bf)}
+.sm{font:700 13px var(--bf);color:var(--accent);text-decoration:underline;text-underline-offset:3px}
+
+.nav{position:absolute;left:0;right:0;bottom:0;height:96px;display:flex;padding:10px 8px 0;background:var(--nav-bg);border-top:var(--nav-bd,1px solid var(--line));z-index:2}
+.tab{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;font:600 11px/14px var(--bf);color:var(--sub)}
+.ti{width:56px;height:30px;display:grid;place-items:center;border-radius:var(--r-tab);background:var(--tab-act-bg,transparent)}
+.ti svg{width:22px;height:22px}
+.tab.on{color:var(--ink);font-weight:700}
+
+.fab{position:absolute;right:20px;bottom:112px;height:var(--fab-h,52px);padding:0 20px;display:flex;align-items:center;gap:8px;background:var(--fab-bg);color:var(--fab-fg);font:700 15px var(--bf);border-radius:var(--fab-r);border:var(--fab-bd,0) solid var(--ink);box-shadow:var(--fab-sh,none);z-index:1}
+.fab .plus{font-size:22px;line-height:1;font-weight:500}
+
+.btn{display:flex;align-items:center;justify-content:center;height:52px;width:100%;font:700 15px/20px var(--bf);border-radius:var(--r-btn);border:var(--btn-bw,0) solid var(--ink);background:none;color:var(--ink)}
+.btn.pri{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);box-shadow:var(--btn-sh,none)}
+.btn.sec{background:var(--btn2-bg,transparent);border:1.5px solid var(--line-s)}
+.bar{position:absolute;left:0;right:0;bottom:96px;display:flex;gap:10px;padding:12px 20px 14px;background:var(--bg);border-top:var(--bar-bd,0);z-index:2}
+.bar .btn{flex:1}
+.bar .btn.pri{flex:2}
+.bar1{position:absolute;left:0;right:0;bottom:96px;padding:12px 20px 14px;background:var(--bg);z-index:2}
+
+.empty{margin-top:64px;text-align:center}
+.ico48{display:flex;justify-content:center;margin-bottom:20px}
+.ico48 svg{width:48px;height:48px;stroke-width:1.5;color:var(--ink)}
+.empty h2{font:var(--h2);margin-bottom:8px}
+.empty p{font:500 15px/21px var(--bf);color:var(--sub);max-width:270px;margin:0 auto}
+.acts{display:flex;flex-direction:column;gap:10px;margin-top:28px}
+
+.rbar{display:flex;justify-content:space-between;align-items:center;height:44px}
+.ibtn{width:40px;height:40px;display:grid;place-items:center;border-radius:var(--r-ibtn,50%);background:var(--ibtn-bg,transparent)}
+.ibtn svg{width:22px;height:22px;color:var(--ink)}
+.r-title{font:var(--rt);margin:8px 0 8px}
+.lead{font:var(--leadf);color:var(--sub);margin-bottom:12px}
+.meta{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
+.meta span{font:600 12px var(--bf);padding:4px 10px;background:var(--chip-bg);border-radius:var(--r-chip);color:var(--ink)}
+.ill{height:132px;margin-bottom:16px;overflow:hidden;border-radius:var(--r-card);background:var(--ill1)}
+.ill svg{width:100%;height:100%;display:block;stroke:none}
+.ill .ln{fill:none;stroke:var(--ink);stroke-width:1.6;stroke-linecap:round}
+.sec-h{display:flex;justify-content:space-between;align-items:baseline;margin:14px 0 2px}
+.sec-h span:first-child{font:var(--sech)}
+.sec-h span:last-child{font:600 13px var(--bf);color:var(--sub)}
+.ing{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
+.in{font:500 15px var(--bf)}
+.iq{font:700 14px var(--bf);white-space:nowrap}
+.stp{display:flex;gap:12px;align-items:flex-start;padding:10px 0;border-bottom:1px solid var(--line)}
+.stepn{flex:none;width:28px;height:28px;display:grid;place-items:center;border-radius:var(--r-step,50%);background:var(--step-bg);color:var(--step-fg);font:700 13px var(--bf)}
+.stp>span:last-child{font:500 14px/19px var(--bf);padding-top:4px}
+.notes{display:grid;gap:8px;margin-top:14px}
+.note{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 14px;border-radius:var(--r-card);background:var(--card-bg);box-shadow:var(--card-sh);border:var(--card-bd,0) solid var(--line);font:600 14px var(--bf)}
+.note em{font:500 12px var(--bf);color:var(--sub);font-style:normal;white-space:nowrap}
+
+.sum{display:flex;justify-content:space-between;align-items:center;padding:12px 14px;margin-bottom:12px;border-radius:var(--r-card);background:var(--sum-bg);font:700 14px var(--bf)}
+.week{display:flex;flex-direction:column;gap:8px}
+.day{display:grid;grid-template-columns:50px 1fr;gap:10px;align-items:center;padding:10px var(--card-px,0);border-radius:var(--r-card);background:var(--card-bg);box-shadow:var(--card-sh);border:var(--card-bd,0) solid var(--line);border-bottom:var(--day-bd,0)}
+.day.today{background:var(--today-bg,var(--card-bg));box-shadow:var(--today-sh,var(--card-sh))}
+.dl{display:flex;flex-direction:column;align-items:center;gap:1px}
+.dw{font:700 11px var(--bf);color:var(--sub);text-transform:uppercase}
+.dn{font:var(--dayn)}
+.tl{font:700 10px/12px var(--bf);color:var(--today-fg,var(--accent))}
+.slots{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.slot{display:flex;flex-direction:column;gap:4px;justify-content:center;min-height:46px}
+.sl{display:flex;justify-content:space-between;font:700 10.5px/13px var(--bf);letter-spacing:.6px;text-transform:uppercase;color:var(--sub)}
+.pp{font-weight:500;text-transform:none;letter-spacing:0}
+.slot .tag{align-self:flex-start;white-space:normal}
+.slot.e{padding:6px 8px;border:1.5px dashed var(--line-s);border-radius:var(--r-slot,10px)}
+.slot.e .add{font:600 12px var(--bf);color:var(--sub)}
+
+.scrim{position:absolute;inset:0;background:var(--scrim);z-index:3}
+.sheet{position:absolute;left:0;right:0;bottom:0;padding:12px 20px 28px;background:var(--sheet);border-radius:var(--sheet-r,0);border-top:var(--sheet-bd,0);box-shadow:var(--sheet-sh,none);z-index:4}
+.grab{width:40px;height:4px;margin:0 auto 14px;background:var(--line-s);border-radius:2px}
+.sh{font:var(--h2)}
+.ss{font:500 13px var(--bf);color:var(--sub);margin:4px 0 16px}
+.cnt{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px}
+.cnt div{padding:12px;border-radius:var(--r-card);background:var(--cnt-bg);border:var(--cnt-bw,0) solid var(--ink)}
+.cnt b{display:block;font:var(--num2)}
+.cnt span{font:600 12px var(--bf);color:var(--cnt-fg,var(--sub))}
+.ex{list-style:none;margin-bottom:12px}
+.ex li{display:flex;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line);font:500 14px var(--bf)}
+.sg{width:24px;height:24px;flex:none;display:grid;place-items:center;border-radius:var(--r-sg,50%);background:var(--sg-bg);color:var(--sg-fg);font:700 13px var(--bf)}
+.ex em{margin-left:auto;font:700 11px var(--bf);font-style:normal;color:var(--sub);text-transform:uppercase;letter-spacing:.5px;white-space:nowrap}
+.tgl{display:flex;justify-content:space-between;align-items:center;padding:10px 0;font:600 15px var(--bf)}
+.tg{position:relative;flex:none;width:44px;height:26px;border-radius:var(--r-tg,13px);background:var(--tg-off)}
+.tg::after{content:'';position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:var(--r-tgk,50%);background:#fff}
+.tg.on{background:var(--done)}
+.tg.on::after{left:21px}
+.note-s{font:500 12px var(--bf);color:var(--sub);margin:12px 0 14px}
+
+.mem{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-bottom:1px solid var(--line)}
+.mem .cb{margin-top:8px}
+.mem .cb.off{visibility:hidden}
+.av{flex:none;width:40px;height:40px;display:grid;place-items:center;border-radius:var(--r-av,50%);background:var(--av);font:700 15px var(--bf)}
+.mi{flex:1;min-width:0}
+.mn{display:flex;align-items:center;gap:8px;font:600 15px var(--bf)}
+.badge{font:700 10.5px/14px var(--bf);padding:1px 7px;background:var(--own-bg);color:var(--own-fg);border-radius:var(--r-tag)}
+.me{font:400 12px var(--bf);color:var(--sub)}
+.roles{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.ro{padding:6px 10px;font:600 12px var(--bf);border-radius:var(--r-chip);background:var(--chip-bg);color:var(--sub)}
+.ro.on{background:var(--ro-on-bg);color:var(--ro-on-fg)}
+.link{display:flex;justify-content:space-between;align-items:center;margin:14px 0;padding:12px 14px;border-radius:var(--r-card);background:var(--chip-bg);font:600 14px var(--bf)}
+.offline{margin:0 -20px 12px;padding:9px 20px;font:700 12px var(--bf);background:var(--off-bg);color:var(--off-fg,var(--ink))}
+
+/* =====================================================================
+   A · Ясно — спокойный сетчатый минимализм
+   ===================================================================== */
+.nd{--bg:#F6F5F1;--ink:#14161A;--sub:#62656C;--line:#E2E1DA;--line-s:#C6C5BD;--accent:#0B7A64;--accent-ink:#fff;--done:#0B7A64;
+--bf:'Inter',Arial,sans-serif;--hf:'Inter',Arial,sans-serif;
+--brand:800 15px/18px var(--hf);--datef:600 12px var(--bf);
+--h1:800 34px/38px var(--hf);--h2:700 26px/30px var(--hf);--num:800 56px/56px var(--hf);--num2:800 28px/30px var(--hf);--rt:800 32px/36px var(--hf);--leadf:400 15px/22px var(--bf);--sech:700 17px/22px var(--hf);--dayn:800 22px/24px var(--hf);
+--name-f:600 15px/20px var(--bf);--qty-f:500 12px var(--bf);--grp-f:600 13px var(--bf);
+--chip-bg:#ECEBE6;--chip-on-bg:#14161A;--chip-on-fg:#fff;--r-chip:999px;
+--card-bg:transparent;--card-sh:none;--card-bd:0;--card-px:0;--r-card:0px;--row-bd:1px solid var(--line);
+--r-cb:8px;--cb-bd:#14161A;--cb-bg:#fff;--cb-ck:#fff;
+--r-btn:16px;--r-tag:999px;--r-tab:999px;--tab-act-bg:#DCEFEA;--nav-bg:#fff;
+--fab-bg:#14161A;--fab-fg:#fff;--fab-r:18px;--fab-h:56px;
+--prog-bg:transparent;--pbar-h:6px;--r-pbar:3px;--pbar-track:#E2E1DA;
+--sum-bg:#ECEBE6;--today-bg:#DCEFEA;--day-bd:1px solid var(--line);
+--sheet:#fff;--sheet-r:28px 28px 0 0;--scrim:rgba(20,22,26,.35);
+--cnt-bg:#F1F0EB;--sg-bg:#ECEBE6;--sg-fg:#14161A;--tg-off:#D6D5CE;
+--av:#DCEFEA;--own-bg:#14161A;--own-fg:#fff;
+--ill1:#DCEFEA;--ill2:#0B7A64;--ro-on-bg:#14161A;--ro-on-fg:#fff;
+--step-bg:#14161A;--step-fg:#fff;--off-bg:#FBE7B5;--r-ibtn:50%;--ibtn-bg:#fff;--r-av:50%;--r-slot:12px;--today-fg:#0B7A64}
+.nd .ibtn{box-shadow:0 0 0 1px var(--line)}
+.nd .card{margin-bottom:0}
+.nd .grp{padding-top:18px}
+.nd .row:first-of-type{border-top:0}
+.nd .fab{font-weight:700}
+.nd .sec-h{margin-top:18px}
+.nd .cnt div{padding:14px 12px}
+.nd .day.today .dn{color:#0B7A64}
+
+/* =====================================================================
+   B · Тёплый рынок — мягкие карточки, крупное оранжевое действие
+   ===================================================================== */
+.wm{--bg:#FFF4E8;--ink:#2B1A10;--sub:#7A5F4E;--line:#F1DFCE;--line-s:#E2C7AF;--accent:#C94A1C;--accent-ink:#fff;--done:#2E8F5E;
+--bf:'Plus Jakarta Sans',Arial,sans-serif;--hf:'Plus Jakarta Sans',Arial,sans-serif;
+--brand:800 16px/18px var(--hf);--datef:700 12px var(--bf);
+--h1:800 34px/38px var(--hf);--h2:800 26px/30px var(--hf);--num:800 50px/50px var(--hf);--num2:800 30px/32px var(--hf);--rt:800 30px/34px var(--hf);--leadf:500 15px/22px var(--bf);--sech:800 17px/22px var(--hf);--dayn:800 22px/24px var(--hf);
+--name-f:700 15px/20px var(--bf);--qty-f:600 12px var(--bf);--grp-f:800 14px var(--hf);
+--chip-bg:#FFFFFF;--chip-on-bg:#2B1A10;--chip-on-fg:#fff;--r-chip:999px;--chip-bw:0;
+--card-bg:#FFFFFF;--card-sh:0 1px 2px rgba(120,60,20,.06),0 4px 14px rgba(120,60,20,.06);--card-bd:0;--card-px:16px;--r-card:22px;--row-bd:1px solid #F5E7DA;
+--r-cb:9px;--cb-bd:#D9BFA8;--cb-bg:#fff;--cb-ck:#fff;--done:#2E8F5E;
+--r-btn:999px;--r-tag:999px;--r-tab:999px;--tab-act-bg:#FFE2CF;--nav-bg:#FFFFFF;--nav-bd:0;
+--fab-bg:#C94A1C;--fab-fg:#fff;--fab-r:999px;--fab-h:56px;--fab-sh:0 10px 20px rgba(201,74,28,.30);
+--prog-bg:#C94A1C;--prog-pad:18px 18px 16px;--prog-fg:#fff;--prog-sub:#FFE2CF;--pbar-h:10px;--r-pbar:999px;--pbar-track:rgba(255,255,255,.3);--pbar-fill:#fff;
+--sum-bg:#FFE2CF;--today-bg:#FFFFFF;--today-sh:0 0 0 2px #C94A1C,0 4px 14px rgba(120,60,20,.08);--today-fg:#C94A1C;--day-bd:0;
+--sheet:#fff;--sheet-r:30px 30px 0 0;--sheet-sh:0 -12px 30px rgba(120,60,20,.14);--scrim:rgba(43,26,16,.35);
+--cnt-bg:#FFF0E3;--sg-bg:#FFE2CF;--sg-fg:#C94A1C;--tg-off:#E6D2C0;
+--av:#FFE2CF;--own-bg:#2B1A10;--own-fg:#fff;
+--ill1:#FFE2CF;--ill2:#C94A1C;--ro-on-bg:#2B1A10;--ro-on-fg:#fff;
+--step-bg:#C94A1C;--step-fg:#fff;--r-step:50%;--off-bg:#FFE2CF;--r-ibtn:50%;--ibtn-bg:#fff;--r-av:50%;--r-slot:14px;--btn2-bg:#fff;--btn-sh:0 6px 14px rgba(201,74,28,.25)}
+.wm .brand{color:#C94A1C}
+.wm .card{margin-bottom:14px}
+.wm .grp{padding:4px 0 10px}
+.wm .grp span:first-child::before{content:'';display:inline-block;width:10px;height:10px;margin-right:8px;border-radius:50%;background:#C94A1C;vertical-align:0}
+.wm .row:first-of-type{border-top:0}
+.wm .chip.on{box-shadow:0 4px 10px rgba(43,26,16,.2)}
+.wm .prog .plab{color:#FFE2CF}
+.wm .pnum small{color:#FFE2CF}
+.wm .ibtn{box-shadow:0 2px 8px rgba(120,60,20,.1)}
+.wm .btn.sec{border:0;background:#fff;box-shadow:0 2px 8px rgba(120,60,20,.1)}
+.wm .day{padding:12px 12px;grid-template-columns:40px 1fr;gap:8px}
+.wm .slot.e .add{font-size:11px}
+.wm .sum{font:800 15px var(--hf)}
+.wm .day.today .dn{color:#C94A1C}
+.wm .link{background:#FFF0E3}
+.wm .ro.on{background:#2B1A10}
+
+/* =====================================================================
+   C · Журнал — таблица, моноширинные числа, один лаймовый акцент
+   ===================================================================== */
+.jr{--bg:#FFFFFF;--ink:#0B0B0B;--sub:#5C5C58;--line:#DCDCD6;--line-s:#0B0B0B;--accent:#0B0B0B;--accent-ink:#fff;--done:#C6F432;
+--bf:'IBM Plex Sans',Arial,sans-serif;--hf:'IBM Plex Sans',Arial,sans-serif;--mf:'IBM Plex Mono',Consolas,monospace;
+--brand:700 15px/18px var(--mf);--datef:500 12px var(--mf);
+--h1:700 32px/34px var(--hf);--h2:700 26px/30px var(--hf);--num:500 52px/52px var(--mf);--num2:600 28px/30px var(--mf);--rt:700 30px/33px var(--hf);--leadf:400 14px/21px var(--bf);--sech:700 16px/20px var(--hf);--dayn:600 20px/22px var(--mf);
+--name-f:500 15px/20px var(--bf);--qty-f:400 12px var(--mf);--grp-f:600 11px var(--mf);--grp-tt:uppercase;--tag-f:500 10.5px/14px var(--mf);--tag-bw:1px;
+--chip-bg:#F2F2EE;--chip-bw:1px;--chip-on-bg:#0B0B0B;--chip-on-fg:#fff;--r-chip:0;
+--card-bg:#fff;--card-sh:none;--card-bd:0;--card-px:0;--r-card:0px;--row-bd:1px solid var(--line);
+--r-cb:0;--cb-bd:#0B0B0B;--cb-bg:#fff;--cb-ck:#0B0B0B;
+--r-btn:0;--btn-bw:1.5px;--r-tag:0;--r-tab:0;--tab-act-bg:#C6F432;--nav-bg:#fff;--nav-bd:1.5px solid #0B0B0B;
+--fab-bg:#C6F432;--fab-fg:#0B0B0B;--fab-r:0;--fab-h:52px;--fab-bd:2px;--fab-sh:4px 4px 0 #0B0B0B;
+--prog-bg:#0B0B0B;--prog-pad:16px;--prog-fg:#fff;--prog-sub:#B9B9B3;--pbar-h:10px;--r-pbar:0;--pbar-track:#2A2A2A;--pbar-fill:#C6F432;
+--sum-bg:#F2F2EE;--today-bg:#C6F432;--day-bd:1px solid var(--line);--today-fg:#0B0B0B;
+--sheet:#fff;--sheet-r:0;--sheet-bd:2px solid #0B0B0B;--scrim:rgba(11,11,11,.5);
+--cnt-bg:#F2F2EE;--cnt-bw:0;--sg-bg:#0B0B0B;--sg-fg:#fff;--r-sg:0;--tg-off:#D6D6D0;--r-tg:0;--r-tgk:0;
+--av:#F2F2EE;--own-bg:#C6F432;--own-fg:#0B0B0B;
+--ill1:#F2F2EE;--ill2:#C6F432;--ro-on-bg:#0B0B0B;--ro-on-fg:#fff;
+--step-bg:#0B0B0B;--step-fg:#fff;--r-step:0;--off-bg:#C6F432;--r-ibtn:0;--ibtn-bg:transparent;--r-av:0;--r-slot:0;--btn2-bg:#fff;--bar-bd:2px solid #0B0B0B}
+.jr .brand{text-transform:uppercase;letter-spacing:.4px}
+.jr .date{background:#0B0B0B;color:#fff;padding:2px 6px}
+.jr .ttl{border-bottom:2px solid #0B0B0B;padding-bottom:10px}
+.jr .prog{margin-bottom:12px}
+.jr .prog .plab{text-transform:uppercase;letter-spacing:.8px;font:600 11px var(--mf)}
+.jr .pnum{font-variant-numeric:tabular-nums}
+.jr .pnum small{font-family:var(--mf);font-weight:500}
+.jr .psub{font:500 13px var(--mf)}
+.jr .chip{text-transform:uppercase;font:600 11px var(--mf);letter-spacing:.4px}
+.jr .chip.on{box-shadow:none}
+.jr .card{margin-bottom:6px}
+.jr .grp{padding:16px 0 6px;border-bottom:2px solid #0B0B0B}
+.jr .grp .gn{font:600 11px var(--mf);color:#0B0B0B}
+.jr .row .qty{color:#0B0B0B}
+.jr .row.done .qty{color:var(--sub)}
+.jr .cb{width:22px;height:22px;margin-top:2px}
+.jr .cb.on svg{stroke:#0B0B0B;stroke-width:3}
+.jr .bl{font:500 11px var(--mf);text-transform:uppercase;background:#F2F2EE;padding:1px 5px}
+.jr .ibtn{border:1.5px solid #0B0B0B}
+.jr .ibtn svg{width:20px;height:20px}
+.jr .meta span{border:1.5px solid #0B0B0B;background:#fff;font:500 11px var(--mf);text-transform:uppercase}
+.jr .stepn{font:600 13px var(--mf)}
+.jr .stp>span:last-child{font-size:14px}
+.jr .ing{border-bottom:1px solid var(--line)}
+.jr .sec-h{border-bottom:2px solid #0B0B0B;padding-bottom:4px}
+.jr .sec-h span:first-child{text-transform:uppercase;font:700 13px var(--mf);letter-spacing:.6px}
+.jr .note{border:1.5px solid #0B0B0B;background:#fff;font:500 13px var(--mf)}
+.jr .note em{font:500 11px var(--mf);color:#0B0B0B}
+.jr .sum{border:1.5px solid #0B0B0B;font:600 13px var(--mf);text-transform:uppercase;letter-spacing:.3px}
+.jr .day{grid-template-columns:52px 1fr;padding:9px 0}
+.jr .dw{font:600 11px var(--mf)}
+.jr .slot.e{border-style:dashed;border-color:#0B0B0B}
+.jr .slot.e .add{font:500 11px var(--mf);color:#0B0B0B;text-transform:uppercase}
+.jr .sl{font:600 10px var(--mf)}
+.jr .today .dn{background:#0B0B0B;color:#C6F432;padding:0 4px}
+.jr .cnt b{font-family:var(--mf)}
+.jr .cnt div:nth-child(1){background:#C6F432}
+.jr .ex li{font:500 13px var(--bf)}
+.jr .ex em{font:600 10.5px var(--mf)}
+.jr .tg{border:1.5px solid #0B0B0B}
+.jr .tg::after{background:#0B0B0B;top:3px;left:3px}
+.jr .tg.on{background:#C6F432}
+.jr .tg.on::after{left:21px}
+.jr .mem .av{font:600 13px var(--mf);border:1.5px solid #0B0B0B}
+.jr .ro{border:1.5px solid #0B0B0B;font:600 11px var(--mf);text-transform:uppercase;background:#fff;color:#0B0B0B}
+.jr .ro.on{background:#0B0B0B;color:#fff}
+.jr .link{border:1.5px dashed #0B0B0B;background:#fff;font:500 13px var(--mf)}
+.jr .sm{font:600 12px var(--mf);color:#0B0B0B;text-transform:uppercase}
+.jr .badge{font:600 10px var(--mf);text-transform:uppercase}
+.jr .offline{border-top:1.5px solid #0B0B0B;border-bottom:1.5px solid #0B0B0B;font:500 12px var(--mf);text-transform:uppercase}
+.jr .cf{font:500 12px var(--mf)}
+.jr .sv{font:500 11px var(--mf);text-transform:uppercase}
+.jr .btn.pri{box-shadow:4px 4px 0 #C6F432}
+</style>
+</head>
+<body>
+<main class="page" id="page">
+  <header class="intro">
+    <h1>KitchenFlow — три направления, версия 2</h1>
+    <p>Одни экраны, одни данные и тексты, три новые отрисовки. Сетка, шрифты, цвет, скругления, тени и подача тегов задаются переменными направления; разметка общая.</p>
+    <p>Кадры 390×844, светлая тема, русский язык. Шесть экранов и полоса состояний на направление. Внизу сравнение по четырём критериям и выбор.</p>
+  </header>
+  <div id="dirs"></div>
+  <section class="compare" id="compare">
+    <h2>Сравнение и выбор</h2>
+    <table>
+      <thead>
+        <tr><th style="width:230px">Критерий</th><th style="width:70px">Вес</th><th>Ясно</th><th>Тёплый рынок</th><th>Журнал</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Скорость в магазине</td><td>35%</td>
+          <td><b>4</b>Крупные цифры Inter и ровная сетка; теги 10.5 читаются, но цвет почти не помогает.</td>
+          <td><b>4</b>Оранжевый блок прогресса виден сразу; мягкие карточки добавляют строкам вертикальный шум.</td>
+          <td><b>5</b>Таблица с выравниванием по колонкам, моноширинные числа; количество и статус стоят в одной линии.</td></tr>
+        <tr><td>Характер</td><td>25%</td>
+          <td><b>3</b>Аккуратно и нейтрально; без подписи легко принять за любое приложение.</td>
+          <td><b>4</b>Тёплый, домашний и узнаваемый; отличается от двух других без подписи.</td>
+          <td><b>4</b>Учётный, почти технический; жёсткие линии и лайм отличают его сразу.</td></tr>
+        <tr><td>Доступность</td><td>20%</td>
+          <td><b>4</b>Inter 15 на светлом фоне, контраст основного текста выше 7:1; подписи 12.</td>
+          <td><b>4</b>Белый текст на оранжевом #C94A1C даёт 4,7:1; подписи 12 px, без серого текста на бежевом.</td>
+          <td><b>4</b>Mono 10.5 на тегах мелкий, поэтому кегль подписей поднят до 11; лайм не используется как текст.</td></tr>
+        <tr><td>Внедрение</td><td>20%</td>
+          <td><b>5</b>Стандартные компоненты Material; ничего нестандартного.</td>
+          <td><b>4</b>Карточки, пилюли и мягкие тени — обычные компоненты Compose; тень одна на тип элемента.</td>
+          <td><b>3</b>Жёсткие тени и моноширинные шрифты требуют отдельных стилей; таблица строится на тех же строках.</td></tr>
+        <tr class="total"><td>Взвешенная оценка</td><td>100%</td><td>3,95</td><td>4,00</td><td>4,15</td></tr>
+      </tbody>
+    </table>
+    <p class="verdict"><b>Выбор: Журнал.</b> Разрыв с «Тёплым рынком» небольшой (0,15), и это в пределах погрешности моих оценок по макетам. Журнал выигрывает на скорости в магазине, потому что строка выглядит как таблица: название, количество и теги стоят в предсказуемых местах. Тёплый рынок стоит брать, если важнее домашний характер, чем скорость. Оценки ставит автор макетов по кадрам, без замеров. 200% шрифта, длинные названия и реальный Android в этой версии не проверены.</p>
+  </section>
+</main>
+
+<script>
+const ICON = {
+  check:'<svg viewBox="0 0 16 16"><path d="M3.5 8.5l3 3 6-7"/></svg>',
+  back:'<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>',
+  share:'<svg viewBox="0 0 24 24"><circle cx="18" cy="5.5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="18.5" r="2.5"/><path d="M8.2 10.8l7.6-4.1M8.2 13.2l7.6 4.1"/></svg>',
+  list:'<svg viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11"/><path d="M4.5 6h.01M4.5 12h.01M4.5 18h.01"/></svg>',
+  book:'<svg viewBox="0 0 24 24"><path d="M5 4h10a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h10"/></svg>',
+  cal:'<svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg>',
+  box:'<svg viewBox="0 0 24 24"><path d="M4 8l8-4 8 4v8l-8 4-8-4z"/><path d="M4 8l8 4 8-4M12 12v8"/></svg>',
+  users:'<svg viewBox="0 0 24 24"><circle cx="9" cy="9" r="3.5"/><path d="M3 20c.8-3.2 3.2-5 6-5s5.2 1.8 6 5"/><circle cx="17" cy="8" r="2.5"/><path d="M16 14.5c2.4.2 4.2 1.8 5 4.5"/></svg>',
+  bag:'<svg viewBox="0 0 48 48"><path d="M10 18h28l-2 22H12z"/><path d="M18 18v-4a6 6 0 0 1 12 0v4"/></svg>'
+};
+
+const TAG = {borsch:'Борщ', salad:'Салат с фетой', pasta:'Паста карбонара', base:'База', hand:'Вручную'};
+const nb = s => s.replace(/ /g, '\u00a0');
+
+const GROUPS = [
+  {name:'Овощи и фрукты', items:[
+    {n:'Помидоры черри', q:'400 г', s:['borsch','salad']},
+    {n:'Морковь', q:'1 кг', s:['borsch','base']},
+    {n:'Авокадо', q:'2 шт', s:['salad','hand'], done:1, b:'Максим'},
+    {n:'Лук репчатый', q:'3 шт', s:['borsch','base']},
+    {n:'Чеснок', q:'1 головка', s:['borsch','salad','pasta'], more:1},
+    {n:'Лимоны', q:'2 шт', s:['salad']},
+    {n:'Свёкла', q:'2 шт', s:['borsch']}
+  ]},
+  {name:'Молочное и яйца', items:[
+    {n:'Молоко', q:'1 л', s:['base'], done:1},
+    {n:'Яйца', q:'10 шт', s:['pasta','base'], done:1},
+    {n:'Пармезан', q:'60 г', s:['pasta']},
+    {n:'Пекорино Романо', q:'40 г', s:['pasta']},
+    {n:'Сметана', q:'300 г', s:['borsch'], done:1},
+    {n:'Масло сливочное', q:'200 г', s:['base'], done:1}
+  ]},
+  {name:'Бакалея', items:[
+    {n:'Спагетти', q:'200 г', s:['pasta']},
+    {n:'Картофель', q:'1 кг', s:['borsch','base']},
+    {n:'Хлеб', q:'1 шт', s:['base'], done:1, b:'Аня'},
+    {n:'Рис', q:'500 г', s:['base'], done:1},
+    {n:'Оливковое масло', q:'500 мл', s:['base']},
+    {n:'Соль', q:'1 пачка', s:['base']}
+  ]},
+  {name:'Мясо и рыба', items:[
+    {n:'Гуанчале', q:'120 г', s:['pasta']},
+    {n:'Говядина', q:'600 г', s:['borsch']},
+    {n:'Куриная грудка', q:'700 г', s:['hand']}
+  ]},
+  {name:'Дом и прочее', items:[
+    {n:'Туалетная бумага', q:'8 рул.', s:['base'], done:1},
+    {n:'Средство для посуды', q:'1 шт', s:['base']},
+    {n:'Мусорные пакеты', q:'30 шт', s:['base'], done:1},
+    {n:'Зубная паста', q:'1 шт', s:['hand']},
+    {n:'Салфетки', q:'100 шт', s:['base']},
+    {n:'Губки для посуды', q:'3 шт', s:['base']}
+  ]}
+];
+const F = name => GROUPS.flatMap(g => g.items).find(i => i.n === name);
+
+const ING = [['Спагетти','200 г'],['Гуанчале','120 г'],['Яйца','3 шт'],['Пармезан','60 г'],['Пекорино Романо','40 г'],['Чёрный перец','по вкусу'],['Соль','по вкусу'],['Вода от пасты','100 мл']];
+const STEPS = ['Вода и паста','Гуанчале','Желтки с сыром','Соединить пасту и гуанчале','Вмешать соус и разбавить водой'];
+
+const WEEK = [
+  {d:'Вт', n:8,  lunch:null, dinner:['borsch',4]},
+  {d:'Ср', n:9,  lunch:null, dinner:['pasta',2]},
+  {d:'Чт', n:10, today:1, lunch:['borsch',2], dinner:null},
+  {d:'Пт', n:11, lunch:null, dinner:['salad',2]},
+  {d:'Сб', n:12, lunch:['pasta',3], dinner:null},
+  {d:'Вс', n:13, lunch:null, dinner:null},
+  {d:'Пн', n:14, lunch:null, dinner:null}
+];
+
+const ILL = '<svg viewBox="0 0 350 130" preserveAspectRatio="xMidYMid slice"><rect width="350" height="130" style="fill:var(--ill1)"/><ellipse cx="175" cy="104" rx="128" ry="20" style="fill:var(--ill2)"/><path class="ln" d="M60 92C100 40 130 118 170 70S240 40 282 92"/><path class="ln" d="M72 82C112 116 140 56 190 88S262 108 296 72"/><circle class="ln" cx="262" cy="42" r="15" style="fill:var(--ill2)"/><path class="ln" d="M40 118h270"/></svg>';
+
+const topbar = '<div class="topbar"><span class="brand">KitchenFlow</span><span class="date">8–14 дек</span></div>';
+const ttl = (h, f) => `<div class="ttl"><h1>${h}</h1><span class="fam">${f}</span></div>`;
+const prog = '<div class="prog"><div><div class="plab">Куплено</div><div class="pnum"><b>9</b> <small>из 28</small></div></div><div class="psub">осталось 19</div><div class="pbar"><i style="width:32%"></i></div></div>';
+const chips = '<div class="chips"><span class="chip on">Все 28</span><span class="chip">Осталось 19</span><span class="chip">Куплено 9</span></div>';
+const fab = '<div class="fab"><span class="plus">+</span><span class="lbl">Добавить</span></div>';
+const nav = on => `<nav class="nav">${[['Список','list'],['Рецепты','book'],['План','cal'],['База','box'],['Семья','users']].map(([l,i]) => `<div class="tab${l===on?' on':''}"><span class="ti">${ICON[i]}</span>${l}</div>`).join('')}</nav>`;
+const sb = '<div class="sb"><span>10:24</span><span>100%</span></div>';
+
+const rw = (it, extra='') => `<div class="row${it.done?' done':''}"><span class="cb${it.done?' on':''}">${ICON.check}</span><div class="rb"><div class="ln1"><span class="name">${it.n}</span><span class="qty">${nb(it.q)}</span>${it.done?`<span class="bl">куплено${it.b?', '+it.b:''}</span>`:''}</div><div class="tags">${it.s.map(k => `<span class="tag t-${k}">${TAG[k]}</span>`).join('')}${it.more?`<span class="tag more">+${it.more}</span>`:''}</div>${extra}</div></div>`;
+const card = (name, n, body) => `<section class="card"><div class="grp"><span>${name}</span><span class="gn">${n}</span></div>${body}</section>`;
+const groupHTML = g => card(g.name, g.items.length, g.items.map(i => rw(i)).join(''));
+
+function planDay(x) {
+  const slot = (label, v) => v
+    ? `<div class="slot"><span class="sl">${label}<span class="pp">${v[1]} порц.</span></span><span class="tag t-${v[0]}">${TAG[v[0]]}</span></div>`
+    : `<div class="slot e"><span class="sl">${label}</span><span class="add">+ Добавить рецепт</span></div>`;
+  return `<div class="day${x.today?' today':''}"><div class="dl"><span class="dw">${x.d}</span><span class="dn">${x.n}</span>${x.today?'<span class="tl">сегодня</span>':''}</div><div class="slots">${slot('Обед',x.lunch)}${slot('Ужин',x.dinner)}</div></div>`;
+}
+
+const SCR = {
+  list: () => `${sb}<div class="app">${topbar}${ttl('Покупки','Семья · 3')}${prog}${chips}${GROUPS.map(groupHTML).join('')}</div>${fab}${nav('Список')}`,
+
+  empty: () => `${sb}<div class="app">${topbar}${ttl('Покупки','Семья · 3')}<div class="empty"><div class="ico48">${ICON.bag}</div><h2>Список пуст</h2><p>Соберите список из плана или добавьте продукт</p><div class="acts"><button class="btn pri">Добавить рецепт</button><button class="btn sec">Добавить продукт</button></div></div></div>${nav('Список')}`,
+
+  recipe: () => `${sb}<div class="app rcp"><div class="rbar"><span class="ibtn">${ICON.back}</span><span class="ibtn">${ICON.share}</span></div><h1 class="r-title">Паста карбонара</h1><p class="lead">Гуанчале, желтки, пармезан. Никаких сливок — только перец и немного воды от пасты.</p><div class="meta"><span>2 порции</span><span>25 мин</span><span>8 продуктов</span></div><div class="ill">${ILL}</div><div class="sec-h"><span>Ингредиенты</span><span>8</span></div>${ING.map(([n,q]) => `<div class="ing"><span class="in">${n}</span><span class="iq">${nb(q)}</span></div>`).join('')}<div class="sec-h"><span>Шаги</span><span>5</span></div>${STEPS.map((s,i) => `<div class="stp"><span class="stepn">${i+1}</span><span>${s}</span></div>`).join('')}<div class="notes"><div class="note"><span>Видео: соус без сливок</span><em>4:12</em></div><div class="note"><span>Оригинал рецепта</span><em>ссылка</em></div></div></div><div class="bar"><button class="btn pri">Добавить в список</button><button class="btn sec">В план</button></div>${nav('Рецепты')}`,
+
+  plan: () => `${sb}<div class="app pl">${topbar}${ttl('План','Сегодня — чт 10')}<div class="sum"><span>5 блюд · 28 продуктов</span></div><div class="week">${WEEK.map(planDay).join('')}</div></div><div class="bar1"><button class="btn pri">Собрать список</button></div>${nav('План')}`,
+
+  build: () => `${sb}<div class="app pl">${topbar}${ttl('План','Сегодня — чт 10')}<div class="sum"><span>5 блюд · 28 продуктов</span></div><div class="week">${WEEK.map(planDay).join('')}</div></div>${nav('План')}<div class="scrim"></div><div class="sheet"><div class="grab"></div><h2 class="sh">Собрать список</h2><p class="ss">8–14 декабря · 5 блюд</p><div class="cnt"><div><b>21</b><span>Добавится</span></div><div><b>6</b><span>Обновится</span></div><div><b>1</b><span>Уйдёт</span></div></div><ul class="ex"><li><span class="sg">+</span><span>Куриная грудка, 700 г</span><em>добавится</em></li><li><span class="sg">↑</span><span>Морковь, 1&nbsp;кг → 1,2&nbsp;кг</span><em>обновится</em></li><li><span class="sg">−</span><span>Сельдерей, 1 шт</span><em>уйдёт</em></li></ul><div class="tgl"><span>Базовая корзина</span><i class="tg on"></i></div><div class="tgl"><span>Ручные продукты</span><i class="tg on"></i></div><p class="note-s">Отметки о покупке сохранятся.</p><button class="btn pri">Собрать 28 продуктов</button></div>`,
+
+  share: () => `${sb}<div class="app">${topbar}${ttl('Покупки','Семья · 3')}${prog}${chips}${GROUPS[0].items.slice(0,3).map(i=>rw(i)).join('')}</div>${nav('Список')}<div class="scrim"></div><div class="sheet"><div class="grab"></div><h2 class="sh">Поделиться</h2><p class="ss">Покупки · 8–14 декабря · 3 участника</p><div class="mem"><span class="cb off"></span><span class="av">А</span><div class="mi"><div class="mn">Аня <span class="badge">Владелец</span></div><div class="me">anna@gmail.com</div></div></div><div class="mem"><span class="cb on">${ICON.check}</span><span class="av">М</span><div class="mi"><div class="mn">Максим</div><div class="me">max@gmail.com</div><div class="roles"><span class="ro on">Может отмечать</span><span class="ro">Только смотреть</span></div></div></div><div class="mem"><span class="cb on">${ICON.check}</span><span class="av">М</span><div class="mi"><div class="mn">Мама</div><div class="me">mama@mail.ru</div><div class="roles"><span class="ro">Может отмечать</span><span class="ro on">Только смотреть</span></div></div></div><div class="mem"><span class="cb"></span><span class="av">О</span><div class="mi"><div class="mn">Оля</div><div class="me">olga@mail.ru</div></div></div><div class="link"><span>kitchenflow.app/i/7f3a</span><button class="sm">Скопировать</button></div><button class="btn pri">Пригласить 2</button><p class="note-s">Роль применяется к выбранным: Максим и Мама.</p></div>`
+};
+
+const fr = inner => `<div class="frag"><div class="app">${inner}</div></div>`;
+const STATES = [
+  ['Офлайн', 'полоса под шапкой', fr(`${topbar}<div class="offline">Нет связи · изменения сохранятся</div>${card('Молочное и яйца', 6, rw(F('Молоко')) + rw(F('Яйца')))}`)],
+  ['Сохраняется', 'подпись в строке', fr(card('Молочное и яйца', 6, rw(F('Яйца'), '<div class="sv">Сохраняется…</div>') + rw(F('Пармезан'))))],
+  ['Конфликт', 'показать, не перезаписать', fr(card('Молочное и яйца', 6, rw(F('Пармезан'), '<div class="cf">Изменил Максим · 2 мин назад <button class="sm">Показать</button></div>') + rw(F('Пекорино Романо'))))],
+  ['Нет доступа', 'тег остаётся', fr(card('Мясо и рыба', 3, rw(F('Гуанчале'), '<div class="cf">Владелец закрыл доступ к рецепту</div>') + rw(F('Говядина'))))]
+];
+
+const DIRS = [
+  {cls:'nd', id:'nd', code:'A', name:'Ясно',
+   char:'Спокойный сетчатый минимализм. Крупные цифры Inter, линии вместо карточек, один зелёный цвет для действия и купленного. Самое нейтральное из трёх: интерфейс почти не мешает продуктам.',
+   sw:[['Фон','#F6F5F1'],['Чернила','#14161A'],['Подпись','#62656C'],['Линия','#E2E1DA'],['Зелёный','#0B7A64'],['Мята','#DCEFEA']],
+   fonts:'Inter (всё: цифры 800, текст 500–600, теги 700)',
+   grid:'Поля 20, строки по линии 1 px, группы без карточек. Скругления 16–18, у тегов полные.',
+   tags:'Пилюли без обводки, 10.5, цвет закреплён за источником.',
+   risk:'Выглядит как многие приложения; характер держится на сетке и цифрах, без декора.',
+   notes:['крупные цифры и линии вместо карточек, теги пилюлями','два пути сразу, без строк-заглушек','заголовок Inter 800, ингредиенты и шаги разделены заголовками','неделя по строкам, сегодня мятной карточкой','шторка с чистыми счётчиками, зелёный только у действия','роли пилюлями, владелец с бейджем']},
+  {cls:'wm', id:'wm', code:'B', name:'Тёплый рынок',
+   char:'Домашний и дружелюбный. Мягкие белые карточки на персиковом фоне, оранжевый блок прогресса, пилюли и круглые кнопки. Характер сильнее, чем у «Ясно», но всё ещё собран.',
+   sw:[['Фон','#FFF4E8'],['Чернила','#2B1A10'],['Подпись','#7A5F4E'],['Карточка','#FFFFFF'],['Оранжевый','#C94A1C'],['Зелёный','#2E8F5E']],
+   fonts:'Plus Jakarta Sans (заголовки 800, текст 600–700)',
+   grid:'Поля 20, карточки радиус 22 с мягкой тенью, отступы внутри карточки 16.',
+   tags:'Пилюли без обводки; «Вручную» затемнён до #5B6358.',
+   risk:'Больше тени и скруглений, чем у других; в плотном списке нужно следить за отступами.',
+   notes:['оранжевый блок прогресса и мягкие карточки групп','два пути: рецепт и вручную, кнопки пилюлями','рецепт с оранжевым шагом и пилюлями-параметрами','неделя карточками, сегодня с оранжевой рамкой','шторка с оранжевой кнопкой и счётчиками','роли пилюлями, владелец с бейджем']},
+  {cls:'jr', id:'jr', code:'C', name:'Журнал',
+   char:'Строка как в учётной таблице: моноширинные цифры, жёсткие линии, квадратные чекбоксы и один лаймовый акцент. Самый резкий характер, зато строка читается быстрее всего.',
+   sw:[['Фон','#FFFFFF'],['Чернила','#0B0B0B'],['Подпись','#5C5C58'],['Линия','#DCDCD6'],['Лайм','#C6F432'],['Серый','#F2F2EE']],
+   fonts:'IBM Plex Sans (заголовки, названия) + IBM Plex Mono (цифры, количества, теги, метки)',
+   grid:'Поля 20, таблица по линиям 1 px, группы с линией 2 px. Квадраты без скруглений.',
+   tags:'Прямоугольные, обводка 1 px, Mono 10.5.',
+   risk:'Mono и жёсткие линии требуют аккуратной подгонки кегля; тег не должен казаться меткой статуса.',
+   notes:['таблица: число, название и количество в одной линии','два пути, квадратные кнопки, без заглушек','заголовки линией, ингредиенты с Mono-количеством','неделя таблицей, сегодня лаймовая строка','шторка с жёсткими счётчиками и обводкой','роли квадратными метками, владелец лаймовым бейджем']}
+];
+
+function frame(code, title, d, note, html) {
+  return `<div class="cell"><div class="cap"><b>${code} · ${title} · ${d.name}</b><br>${note}</div><div class="scr">${html}</div></div>`;
+}
+
+function dirHTML(d) {
+  const info = `<div class="info"><div class="kicker">Направление ${d.code}</div><h2>${d.name}</h2><p class="char">${d.char}</p><div class="swt">${d.sw.map(([n,h]) => `<div><i style="background:${h}"></i><span><b>${n}</b><br>${h}</span></div>`).join('')}</div><dl><dt>Шрифты</dt><dd>${d.fonts}</dd><dt>Сетка и границы</dt><dd>${d.grid}</dd><dt>Теги</dt><dd>${d.tags}</dd><dt>Главный риск</dt><dd>${d.risk}</dd></dl></div>`;
+  const n = d.notes;
+  const cells = [
+    frame(`01${d.code}`, 'Покупки', d, n[0], SCR.list()),
+    frame(`02${d.code}`, 'Покупки, пусто', d, n[1], SCR.empty()),
+    frame(`03${d.code}`, 'Рецепт', d, n[2], SCR.recipe()),
+    frame(`04${d.code}`, 'План', d, n[3], SCR.plan()),
+    frame(`05${d.code}`, 'Сборка', d, n[4], SCR.build()),
+    frame(`06${d.code}`, 'Шеринг', d, n[5], SCR.share())
+  ].join('');
+  const states = `<div class="states"><h3>Полоса состояний · ${d.name}</h3><div class="frags">${STATES.map(([t,note,h]) => `<div class="cell"><div class="cap"><b>${d.code}-состояние · ${t}</b><br>${note}</div>${h}</div>`).join('')}</div></div>`;
+  return `<section class="dir ${d.cls}" id="${d.id}"><div class="grid">${info}${cells}${states}</div></section>`;
+}
+
+const only = new URLSearchParams(location.search).get('only');
+const list = only ? DIRS.filter(d => d.cls === only) : DIRS;
+document.getElementById('dirs').innerHTML = list.map(dirHTML).join('');
+if (only) {
+  document.getElementById('page').classList.add('only');
+  document.querySelector('.intro').remove();
+  document.getElementById('compare').remove();
+}
+document.body.dataset.h = document.getElementById('page').scrollHeight;
+</script>
+</body>
+</html>

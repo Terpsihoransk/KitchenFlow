@@ -1,0 +1,31 @@
+package ru.kitchenflow.navigation
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.stateIn
+import ru.kitchenflow.core.auth.Account
+import ru.kitchenflow.core.auth.AuthRepository
+import ru.kitchenflow.core.network.NetworkMonitor
+
+@HiltViewModel
+class MainViewModel @Inject constructor(
+    networkMonitor: NetworkMonitor,
+    authRepository: AuthRepository,
+) : ViewModel() {
+
+    val isOnline: StateFlow<Boolean> = networkMonitor.isOnline.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = true,
+    )
+
+    val account: StateFlow<Account?> = authRepository.account.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = null,
+    )
+}

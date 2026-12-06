@@ -1,0 +1,139 @@
+package ru.kitchenflow.navigation
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Icon
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import kotlinx.coroutines.launch
+import ru.kitchenflow.core.auth.Account
+import ru.kitchenflow.core.designsystem.KfOfflineBanner
+import ru.kitchenflow.core.designsystem.LocalKfPalette
+import ru.kitchenflow.feature.base.BaseScreen
+import ru.kitchenflow.feature.family.FamilyScreen
+import ru.kitchenflow.feature.list.ListScreen
+import ru.kitchenflow.feature.plan.PlanScreen
+import ru.kitchenflow.feature.recipes.RecipesScreen
+
+@Composable
+fun MainScaffold(
+    account: Account?,
+    isDemo: Boolean,
+    onSignOut: () -> Unit,
+    viewModel: MainViewModel = hiltViewModel(),
+) {
+    val palette = LocalKfPalette.current
+    val isOnline by viewModel.isOnline.collectAsStateWithLifecycle()
+    val navController = rememberNavController()
+    val backStackEntry by navController.currentBackStackEntryAsState()
+    val currentRoute = backStackEntry?.destination?.route
+    val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    val onSoon: (String) -> Unit = { message ->
+        scope.launch { snackbarHostState.showSnackbar(message) }
+    }
+
+    Scaffold(
+        containerColor = palette.background,
+        snackbarHost = { SnackbarHost(snackbarHostState) },
+        bottomBar = {
+            NavigationBar(
+                containerColor = palette.surface,
+                tonalElevation = 0.dp,
+            ) {
+                TopDestination.entries.forEach { destination ->
+                    val selected = currentRoute == destination.route
+                    NavigationBarItem(
+                        selected = selected,
+                        onClick = {
+                            navController.navigate(destination.route) {
+                                popUpTo(navController.graph.findStartDestination().id) {
+                                    saveState = true
+                                }
+                                launchSingleTop = true
+                                restoreState = true
+                            }
+                        },
+                        icon = {
+                            Icon(
+                                painter = painterResource(destination.icon),
+                                contentDescription = null,
+                                tint = if (selected) palette.accent else palette.muted2,
+                            )
+                        },
+                        label = {
+                            Text(
+                                text = stringResource(destination.label),
+                                style = androidx.compose.material3.MaterialTheme.typography.labelSmall,
+                            )
+                        },
+                        colors = NavigationBarItemDefaults.colors(
+                            selectedIconColor = palette.accent,
+                            selectedTextColor = palette.accent,
+                            indicatorColor = Color.Transparent,
+                            unselectedIconColor = palette.muted2,
+                            unselectedTextColor = palette.muted2,
+                        ),
+                    )
+                }
+            }
+        },
+    ) { innerPadding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding),
+        ) {
+            if (!isOnline) {
+                KfOfflineBanner()
+            }
+            NavHost(
+                navController = navController,
+                startDestination = TopDestination.LIST.route,
+                modifier = Modifier.weight(1f),
+            ) {
+                composable(TopDestination.LIST.route) {
+                    ListScreen(onSoon = onSoon)
+                }
+                composable(TopDestination.RECIPES.route) {
+                    RecipesScreen()
+                }
+                composable(TopDestination.PLAN.route) {
+                    PlanScreen()
+                }
+                composable(TopDestination.BASE.route) {
+                    BaseScreen()
+                }
+                composable(TopDestination.FAMILY.route) {
+                    FamilyScreen(
+                        account = account,
+                        isDemo = isDemo,
+                        onSignOut = onSignOut,
+                    )
+                }
+            }
+        }
+    }
+}

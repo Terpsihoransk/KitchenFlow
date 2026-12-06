@@ -1,0 +1,12 @@
+.gradle/
+build/
+**/build/
+local.properties
+*.iml
+.idea/
+.DS_Store
+app/google-services.json
+.firebase/
+functions/node_modules/
+functions/lib/
+.kotlin/

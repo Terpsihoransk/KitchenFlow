@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="kf_background">#F7F5F1</color>
+    <color name="kf_surface">#FFFFFF</color>
+    <color name="kf_ink">#1C1D1A</color>
+    <color name="kf_green">#5E7D5A</color>
+    <color name="kf_terra">#B87A5C</color>
+    <color name="ic_launcher_background">#5E7D5A</color>
+</resources>

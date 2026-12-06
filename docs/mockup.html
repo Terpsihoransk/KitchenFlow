@@ -1,0 +1,1275 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KitchenFlow — мокап v0.1</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Lora:wght@500;600&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #F7F3EC;
+    --surface: #FFFFFF;
+    --surface-2: #F0EBE2;
+    --line: #E6DFD3;
+    --line-strong: #D2C8B8;
+    --ink: #1F2420;
+    --muted: #6D756B;
+    --muted-2: #9AA096;
+    --green: #2F6B4F;
+    --green-press: #255740;
+    --green-soft: #EAF4ED;
+    --green-line: #D6E8DB;
+    --terra: #C4694A;
+    --danger: #C2453F;
+    --mint-bg: #DFF2E7; --mint-fg: #2C6A4C;
+    --peach-bg: #FBE6DB; --peach-fg: #A45236;
+    --lilac-bg: #EDE7F9; --lilac-fg: #68509B;
+    --butter-bg: #FBF1D2; --butter-fg: #8A6A1F;
+    --sky-bg: #E3EEF9; --sky-fg: #2F5F8A;
+    --rose-bg: #F9E3E7; --rose-fg: #9B4051;
+    --sage-bg: #E4EEE0; --sage-fg: #4A6B42;
+    --neutral-bg: #EEECE7; --neutral-fg: #6D756B;
+    --radius: 18px;
+  }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: #EFE9DF;
+    background-image: radial-gradient(#DCD3C5 0.7px, transparent 0.7px);
+    background-size: 22px 22px;
+    color: var(--ink);
+    font-family: Manrope, "Segoe UI", system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    padding: 38px 34px 54px;
+  }
+
+  .page-head {
+    max-width: 1240px;
+    margin: 0 auto 34px;
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 24px;
+  }
+  .brandline { display: flex; align-items: center; gap: 13px; }
+  .brandmark {
+    width: 44px; height: 44px; border-radius: 14px;
+    background: var(--green); color: #fff;
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 8px 18px rgba(47, 107, 79, .18);
+  }
+  .brandmark svg { width: 24px; height: 24px; }
+  .page-title {
+    font-family: Lora, Georgia, serif;
+    font-size: 40px; line-height: 1; font-weight: 600; letter-spacing: -.5px;
+    margin: 0;
+  }
+  .page-sub { color: var(--muted); font-size: 13px; margin: 7px 0 0; }
+  .page-meta {
+    display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end;
+    max-width: 520px;
+  }
+  .meta-pill {
+    display: inline-flex; align-items: center; gap: 7px;
+    height: 30px; padding: 0 11px; border-radius: 9px;
+    background: rgba(255,255,255,.62); border: 1px solid rgba(210,200,184,.7);
+    color: var(--muted); font-size: 11px; font-weight: 600;
+    backdrop-filter: blur(4px);
+  }
+  .meta-dot { width: 8px; height: 8px; border-radius: 3px; }
+
+  .gallery {
+    display: grid;
+    grid-template-columns: repeat(3, 390px);
+    gap: 34px 30px;
+    justify-content: center;
+  }
+  .shot { margin: 0; display: flex; flex-direction: column; align-items: center; }
+  .shot-caption { width: 390px; margin-top: 13px; display: flex; gap: 10px; align-items: flex-start; }
+  .shot-num {
+    font-size: 10px; font-weight: 800; color: var(--green);
+    background: var(--green-soft); border: 1px solid var(--green-line);
+    border-radius: 6px; padding: 3px 6px; line-height: 1; margin-top: 1px;
+  }
+  .shot-title { font-size: 12px; font-weight: 800; margin: 0; line-height: 16px; }
+  .shot-desc { font-size: 10.5px; color: var(--muted); line-height: 15px; margin: 2px 0 0; }
+
+  /* ---------- phone ---------- */
+  .phone {
+    width: 390px; height: 844px;
+    border: 8px solid #20241F;
+    border-radius: 48px;
+    background: var(--surface);
+    overflow: hidden;
+    position: relative;
+    display: flex; flex-direction: column;
+    box-shadow: 0 24px 50px rgba(32, 36, 31, .16), 0 2px 0 rgba(255,255,255,.5) inset;
+  }
+  .phone::after {
+    content: ""; position: absolute; top: 9px; left: 50%; transform: translateX(-50%);
+    width: 9px; height: 9px; border-radius: 50%; background: #20241F; z-index: 40;
+  }
+  .statusbar {
+    height: 34px; flex: none;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0 24px 0 26px;
+    font-size: 10px; font-weight: 800; color: var(--ink);
+    position: relative; z-index: 30;
+  }
+  .status-icons { display: flex; align-items: center; gap: 4px; opacity: .85; }
+  .status-icons svg { width: 13px; height: 13px; }
+  .screen { flex: 1; min-height: 0; position: relative; display: flex; flex-direction: column; }
+  .content { padding: 2px 18px 0; flex: 1; min-height: 0; overflow: hidden; }
+
+  /* ---------- common ---------- */
+  .icon { width: 20px; height: 20px; flex: none; display: block; }
+  .icon-sm { width: 16px; height: 16px; }
+  .icon-xs { width: 13px; height: 13px; }
+  .icon-btn {
+    width: 38px; height: 38px; border-radius: 12px; border: 1px solid var(--line);
+    background: rgba(255,255,255,.86); display: inline-flex; align-items: center; justify-content: center;
+    color: var(--ink); flex: none;
+  }
+  .icon-btn.plain { border: 0; background: transparent; }
+  .row { display: flex; align-items: center; }
+  .between { justify-content: space-between; }
+  .gap-4 { gap: 4px; } .gap-6 { gap: 6px; } .gap-8 { gap: 8px; } .gap-10 { gap: 10px; } .gap-12 { gap: 12px; }
+  .grow { flex: 1; min-width: 0; }
+  .muted { color: var(--muted); }
+  .muted-2 { color: var(--muted-2); }
+  .eyebrow { font-size: 9.5px; line-height: 13px; letter-spacing: .85px; text-transform: uppercase; font-weight: 800; color: var(--muted); }
+  .h1 { font-family: Lora, Georgia, serif; font-size: 28px; line-height: 32px; font-weight: 600; letter-spacing: -.2px; margin: 2px 0 0; }
+  .h2 { font-size: 18px; line-height: 23px; font-weight: 800; margin: 0; letter-spacing: -.1px; }
+  .small { font-size: 11.5px; line-height: 16px; }
+  .caption { font-size: 9.5px; line-height: 13px; font-weight: 700; letter-spacing: .4px; text-transform: uppercase; color: var(--muted); }
+  .body { font-size: 13px; line-height: 19px; }
+  .divider { height: 1px; background: #F0EBE2; margin: 10px 0; }
+
+  .btn {
+    height: 46px; border-radius: 13px; display: flex; align-items: center; justify-content: center;
+    gap: 8px; font-size: 13.5px; font-weight: 800; border: 1px solid transparent;
+  }
+  .btn-primary { background: var(--green); color: #fff; box-shadow: 0 7px 14px rgba(47,107,79,.16); }
+  .btn-secondary { background: #fff; border-color: var(--line-strong); color: var(--ink); }
+  .btn-ghost { background: transparent; color: var(--green); }
+  .btn-sm { height: 38px; border-radius: 11px; font-size: 12px; }
+  .link { color: var(--green); font-weight: 800; }
+
+  .card { background: #fff; border: 1px solid var(--line); border-radius: var(--radius); }
+  .card-pad { padding: 14px; }
+
+  .avatar {
+    width: 28px; height: 28px; border-radius: 50%; flex: none;
+    display: inline-flex; align-items: center; justify-content: center;
+    font-size: 9px; font-weight: 800; border: 2px solid #fff;
+  }
+  .avatar-stack { display: flex; }
+  .avatar-stack .avatar + .avatar { margin-left: -8px; }
+  .av-green { background: #D8EBDD; color: #2C5F45; }
+  .av-peach { background: #F8DCCF; color: #8B452E; }
+  .av-lilac { background: #E6DDF5; color: #5A4388; }
+  .av-butter { background: #F6E8BE; color: #7A5E18; }
+  .av-sky { background: #D9E9F7; color: #2D5B82; }
+
+  .tag { font-size: 9.5px; line-height: 1; font-weight: 800; padding: 3px 6px; border-radius: 5px; white-space: nowrap; letter-spacing: .1px; }
+  .t-mint { background: var(--mint-bg); color: var(--mint-fg); }
+  .t-peach { background: var(--peach-bg); color: var(--peach-fg); }
+  .t-lilac { background: var(--lilac-bg); color: var(--lilac-fg); }
+  .t-butter { background: var(--butter-bg); color: var(--butter-fg); }
+  .t-sky { background: var(--sky-bg); color: var(--sky-fg); }
+  .t-rose { background: var(--rose-bg); color: var(--rose-fg); }
+  .t-sage { background: var(--sage-bg); color: var(--sage-fg); }
+  .t-neutral { background: var(--neutral-bg); color: var(--neutral-fg); }
+  .tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; }
+
+  .chips { display: flex; gap: 6px; margin: 11px 0 3px; overflow: hidden; }
+  .chip {
+    height: 28px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--line);
+    background: #fff; color: var(--muted); font-size: 10.5px; font-weight: 700;
+    display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; flex: none;
+  }
+  .chip.active { background: var(--green); border-color: var(--green); color: #fff; }
+  .chip-num { font-size: 9.5px; opacity: .75; }
+
+  /* ---------- tabbar ---------- */
+  .tabbar {
+    flex: none; height: 76px; border-top: 1px solid var(--line);
+    background: rgba(255,255,255,.96);
+    display: flex; align-items: flex-start; padding: 8px 5px 0;
+    position: relative; z-index: 20;
+  }
+  .tab {
+    flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px;
+    color: var(--muted-2); font-size: 9px; font-weight: 700; letter-spacing: .1px;
+  }
+  .tab .icon { width: 21px; height: 21px; }
+  .tab.active { color: var(--green); }
+  .tab.active .icon { filter: drop-shadow(0 2px 3px rgba(47,107,79,.16)); }
+  .tab.active::before { content: ""; position: absolute; }
+
+  /* ---------- shopping list ---------- */
+  .list-head { padding-top: 2px; }
+  .progress-card {
+    margin-top: 12px; background: var(--green-soft); border: 1px solid var(--green-line);
+    border-radius: 16px; padding: 12px 13px 11px;
+  }
+  .progress-top { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 9px; }
+  .progress-title { font-size: 12.5px; font-weight: 800; color: #2C5F45; }
+  .progress-pct { font-size: 11px; font-weight: 800; color: var(--green); }
+  .progress { height: 7px; border-radius: 99px; background: #D6E6D9; overflow: hidden; }
+  .progress > i { display: block; height: 100%; width: 38%; border-radius: 99px; background: var(--green); }
+  .progress-foot { display: flex; justify-content: space-between; margin-top: 7px; font-size: 9.5px; color: #5A7A63; font-weight: 600; }
+
+  .section-head { display: flex; align-items: center; justify-content: space-between; margin: 12px 0 1px; }
+  .section-name { font-size: 10px; font-weight: 800; letter-spacing: .7px; text-transform: uppercase; color: #3C443D; }
+  .section-count { font-size: 9.5px; color: var(--muted-2); font-weight: 700; }
+
+  .item {
+    display: grid; grid-template-columns: 23px 1fr auto; gap: 9px;
+    padding: 8px 0 7px; border-bottom: 1px solid #F0EBE2; align-items: start;
+  }
+  .item:last-child { border-bottom: 0; }
+  .check {
+    width: 21px; height: 21px; border-radius: 50%; border: 1.6px solid #C8BFB0;
+    background: #fff; margin-top: 1px; position: relative; flex: none;
+  }
+  .item.done .check { background: var(--green); border-color: var(--green); }
+  .item.done .check::after {
+    content: ""; position: absolute; left: 6px; top: 3px; width: 5px; height: 9px;
+    border: 2px solid #fff; border-top: 0; border-left: 0; transform: rotate(45deg);
+  }
+  .item-title { font-size: 14px; line-height: 18px; font-weight: 700; letter-spacing: -.05px; }
+  .item-qty { font-size: 11px; line-height: 16px; font-weight: 800; color: var(--muted); text-align: right; white-space: nowrap; padding-top: 1px; }
+  .item.done .item-title { text-decoration: line-through; color: var(--muted-2); }
+  .item.done .item-qty { color: var(--muted-2); }
+  .item.done .tags { opacity: .65; }
+  .who { display: inline-flex; align-items: center; gap: 3px; font-size: 8.5px; color: var(--green); font-weight: 800; margin-left: 2px; }
+  .who .avatar { width: 16px; height: 16px; border-width: 1px; font-size: 6px; }
+
+  .fab {
+    position: absolute; right: 17px; bottom: 88px; width: 52px; height: 52px; border-radius: 50%;
+    background: var(--green); color: #fff; display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 10px 20px rgba(47,107,79,.28);
+  }
+  .fab .icon { width: 24px; height: 24px; }
+
+  /* ---------- recipes ---------- */
+  .search {
+    height: 42px; border-radius: 12px; border: 1px solid var(--line); background: #fff;
+    display: flex; align-items: center; gap: 8px; padding: 0 12px; color: var(--muted-2);
+    font-size: 11.5px; font-weight: 600; margin-top: 11px;
+  }
+  .recipe-card {
+    display: flex; gap: 11px; padding: 9px; border: 1px solid var(--line); border-radius: 16px;
+    background: #fff; margin-bottom: 9px; position: relative;
+  }
+  .recipe-card.selected { border-color: #B9D6C1; background: #FBFDFB; box-shadow: 0 0 0 1px #DCEBE0 inset; }
+  .thumb {
+    width: 70px; height: 70px; border-radius: 12px; flex: none; overflow: hidden;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .thumb svg { width: 100%; height: 100%; }
+  .recipe-title { font-size: 14px; line-height: 18px; font-weight: 800; letter-spacing: -.1px; padding-right: 24px; }
+  .recipe-meta { font-size: 9.5px; color: var(--muted); font-weight: 600; margin-top: 3px; }
+  .recipe-tags { display: flex; gap: 4px; margin-top: 6px; flex-wrap: wrap; }
+  .select {
+    position: absolute; top: 9px; right: 9px; width: 21px; height: 21px; border-radius: 50%;
+    border: 1.6px solid #C8BFB0; background: #fff;
+  }
+  .recipe-card.selected .select { background: var(--green); border-color: var(--green); }
+  .recipe-card.selected .select::after {
+    content: ""; position: absolute; left: 6px; top: 3px; width: 5px; height: 9px;
+    border: 2px solid #fff; border-top: 0; border-left: 0; transform: rotate(45deg);
+  }
+  .selectbar {
+    position: absolute; left: 13px; right: 13px; bottom: 86px; height: 54px;
+    background: #1F2420; color: #fff; border-radius: 15px; display: flex; align-items: center;
+    padding: 0 14px; gap: 10px; box-shadow: 0 12px 24px rgba(31,36,32,.2); z-index: 10;
+  }
+  .selectbar .count { font-size: 11px; font-weight: 700; opacity: .72; }
+  .selectbar .action { margin-left: auto; font-size: 11.5px; font-weight: 800; color: #CDEBD7; display: flex; align-items: center; gap: 5px; }
+
+  /* ---------- recipe detail ---------- */
+  .detail-top { padding: 0 18px; }
+  .hero {
+    height: 128px; border-radius: 18px; margin-top: 8px; position: relative; overflow: hidden;
+    background: #FBE6DB; display: flex; align-items: center; justify-content: center;
+  }
+  .hero svg { width: 74%; height: 74%; }
+  .hero-tag { position: absolute; left: 11px; top: 11px; }
+  .detail-title { font-family: Lora, Georgia, serif; font-size: 25px; line-height: 30px; font-weight: 600; margin: 12px 0 0; letter-spacing: -.25px; }
+  .detail-meta { display: flex; align-items: center; gap: 10px; margin-top: 6px; color: var(--muted); font-size: 10px; font-weight: 700; }
+  .detail-meta span { display: inline-flex; align-items: center; gap: 4px; }
+  .tabs { display: flex; gap: 18px; border-bottom: 1px solid var(--line); margin-top: 13px; }
+  .tab2 { padding: 0 0 9px; font-size: 11px; font-weight: 800; color: var(--muted); position: relative; white-space: nowrap; }
+  .tab2.active { color: var(--green); }
+  .tab2.active::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: var(--green); border-radius: 2px; }
+  .ing-head { display: flex; align-items: center; justify-content: space-between; margin: 11px 0 2px; }
+  .step { display: grid; grid-template-columns: 20px 1fr; gap: 8px; padding: 5px 0; }
+  .step-num { width: 20px; height: 20px; border-radius: 50%; background: var(--surface-2); color: var(--muted); font-size: 8.5px; font-weight: 800; display: flex; align-items: center; justify-content: center; }
+  .step-text { font-size: 10.5px; line-height: 15px; color: #3C443D; }
+  .ing-row { display: grid; grid-template-columns: 1fr auto; gap: 10px; padding: 8px 0; border-bottom: 1px solid #F0EBE2; align-items: baseline; }
+  .ing-name { font-size: 13px; font-weight: 700; }
+  .ing-note { font-size: 9.5px; color: var(--muted-2); margin-top: 2px; font-weight: 600; }
+  .ing-qty { font-size: 11px; color: var(--muted); font-weight: 800; white-space: nowrap; }
+  .note-row { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid #F0EBE2; }
+  .note-row:last-child { border-bottom: 0; }
+  .note-ico { width: 27px; height: 27px; border-radius: 8px; display: flex; align-items: center; justify-content: center; flex: none; }
+  .note-title { font-size: 10.5px; font-weight: 800; line-height: 14px; }
+  .note-sub { font-size: 8.5px; color: var(--muted); margin-top: 1px; font-weight: 600; }
+  .note-time { margin-left: auto; font-size: 8.5px; color: var(--muted-2); font-weight: 800; white-space: nowrap; }
+  .bottom-action {
+    flex: none; border-top: 1px solid var(--line); background: #fff;
+    padding: 9px 16px 17px; display: flex; gap: 8px; align-items: center;
+  }
+  .bottom-action .btn-primary { flex: 1; }
+  .bottom-action .icon-btn { width: 46px; height: 46px; border-radius: 13px; }
+
+  /* ---------- plan ---------- */
+  .plan-switch { display: flex; background: var(--surface-2); border-radius: 10px; padding: 3px; margin-top: 11px; }
+  .plan-switch span { flex: 1; text-align: center; font-size: 10.5px; font-weight: 800; color: var(--muted); padding: 6px 0; border-radius: 8px; }
+  .plan-switch span.on { background: #fff; color: var(--ink); box-shadow: 0 1px 3px rgba(31,36,32,.08); }
+  .plan-summary { background: #FBF1E8; border: 1px solid #F0DFD1; border-radius: 16px; padding: 13px; margin-top: 10px; }
+  .summary-num { font-family: Lora, Georgia, serif; font-size: 22px; line-height: 26px; font-weight: 600; }
+  .summary-sub { font-size: 10px; color: #8A6A57; font-weight: 700; margin-top: 2px; }
+  .day { display: grid; grid-template-columns: 46px 1fr; gap: 10px; margin-top: 11px; }
+  .date-badge {
+    width: 45px; height: 45px; border-radius: 13px; border: 1px solid var(--line); background: #fff;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+  }
+  .date-badge.today { background: var(--green); border-color: var(--green); color: #fff; }
+  .date-dow { font-size: 8px; font-weight: 800; letter-spacing: .6px; text-transform: uppercase; opacity: .65; }
+  .date-num { font-size: 16px; font-weight: 800; line-height: 16px; }
+  .day-card { border: 1px solid var(--line); border-radius: 14px; background: #fff; padding: 4px 10px; }
+  .meal { display: flex; align-items: center; gap: 7px; padding: 7px 0; border-bottom: 1px solid #F5F0E8; }
+  .meal:last-child { border-bottom: 0; }
+  .meal-dot { width: 7px; height: 7px; border-radius: 3px; flex: none; }
+  .meal-label { font-size: 8.5px; color: var(--muted-2); font-weight: 800; text-transform: uppercase; letter-spacing: .4px; width: 51px; flex: none; }
+  .meal-title { font-size: 11.5px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .meal-add { font-size: 10px; color: var(--muted-2); font-weight: 700; padding: 7px 0; display: flex; align-items: center; gap: 5px; }
+
+  /* ---------- base basket ---------- */
+  .base-toggle { display: flex; align-items: center; gap: 10px; background: var(--green-soft); border: 1px solid var(--green-line); border-radius: 14px; padding: 10px 12px; margin-top: 11px; }
+  .switch { width: 36px; height: 21px; border-radius: 99px; background: var(--green); position: relative; flex: none; }
+  .switch::after { content: ""; position: absolute; top: 2.5px; right: 2.5px; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.15); }
+  .base-item { display: grid; grid-template-columns: 1fr auto 20px; gap: 8px; align-items: center; padding: 8px 0; border-bottom: 1px solid #F0EBE2; }
+  .base-item:last-child { border-bottom: 0; }
+  .base-name { font-size: 12.5px; font-weight: 700; }
+  .base-qty { font-size: 10px; color: var(--muted); font-weight: 800; white-space: nowrap; }
+  .mini-check { width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid #C8BFB0; background: #fff; position: relative; }
+  .mini-check.on { background: var(--green); border-color: var(--green); }
+  .mini-check.on::after { content: ""; position: absolute; left: 5px; top: 2px; width: 4px; height: 8px; border: 1.8px solid #fff; border-top: 0; border-left: 0; transform: rotate(45deg); }
+  .add-line { border: 1px dashed var(--line-strong); border-radius: 11px; height: 36px; display: flex; align-items: center; justify-content: center; gap: 6px; color: var(--green); font-size: 11px; font-weight: 800; margin-top: 9px; }
+
+  /* ---------- family ---------- */
+  .space-card { background: #FBF1E8; border: 1px solid #F0DFD1; border-radius: 16px; padding: 12px; margin-top: 11px; }
+  .member { display: grid; grid-template-columns: 34px 1fr auto 18px; gap: 9px; align-items: center; padding: 9px 0; border-bottom: 1px solid #F0EBE2; }
+  .member:last-child { border-bottom: 0; }
+  .member .avatar { width: 32px; height: 32px; font-size: 10px; }
+  .member-name { font-size: 12px; font-weight: 800; }
+  .member-mail { font-size: 9.5px; color: var(--muted); margin-top: 1px; }
+  .role { font-size: 8.5px; font-weight: 800; padding: 3px 6px; border-radius: 5px; white-space: nowrap; }
+  .role-owner { background: #E8F0E4; color: #4A6B42; }
+  .role-edit { background: #E3EEF9; color: #2F5F8A; }
+  .role-view { background: #EEECE7; color: #6D756B; }
+  .invite-box { border: 1px solid var(--line); border-radius: 14px; padding: 10px; margin-top: 9px; background: #fff; }
+  .input { height: 36px; border-radius: 9px; border: 1px solid var(--line); background: #FBF9F5; color: var(--muted); font-size: 10.5px; font-weight: 600; display: flex; align-items: center; padding: 0 10px; flex: 1; }
+  .pending { display: flex; align-items: center; gap: 8px; padding: 8px 0; }
+  .pending-mail { font-size: 10.5px; font-weight: 700; }
+  .pending-state { font-size: 9px; color: var(--muted-2); margin-top: 1px; }
+  .shared-row { display: flex; align-items: center; gap: 9px; padding: 8px 0; border-bottom: 1px solid #F0EBE2; }
+  .shared-row:last-child { border-bottom: 0; }
+  .shared-icon { width: 30px; height: 30px; border-radius: 9px; display: flex; align-items: center; justify-content: center; flex: none; }
+  .shared-title { font-size: 11.5px; font-weight: 700; }
+  .shared-sub { font-size: 9px; color: var(--muted); margin-top: 1px; }
+
+  /* ---------- sheets ---------- */
+  .dim { position: absolute; inset: 0; background: rgba(28, 32, 27, .42); z-index: 50; }
+  .sheet {
+    position: absolute; left: 0; right: 0; bottom: 0; z-index: 60;
+    background: #fff; border-radius: 26px 26px 0 0; padding: 8px 18px 18px;
+    box-shadow: 0 -18px 40px rgba(20, 24, 20, .16);
+  }
+  .handle { width: 38px; height: 4px; border-radius: 2px; background: #D9D1C4; margin: 0 auto 13px; }
+  .sheet h2 { font-family: Lora, Georgia, serif; font-size: 21px; line-height: 26px; font-weight: 600; margin: 0; letter-spacing: -.2px; }
+  .sheet-sub { font-size: 10px; color: var(--muted); margin-top: 3px; font-weight: 600; }
+  .sum-row { display: flex; align-items: center; gap: 9px; padding: 6px 0; font-size: 11px; font-weight: 600; color: #3C443D; }
+  .sum-ico { width: 27px; height: 27px; border-radius: 8px; background: var(--surface-2); display: flex; align-items: center; justify-content: center; color: var(--muted); flex: none; }
+  .opt { display: flex; align-items: center; gap: 9px; padding: 7px 0; }
+  .opt .box { width: 18px; height: 18px; border-radius: 5px; background: var(--green); position: relative; flex: none; }
+  .opt .box::after { content: ""; position: absolute; left: 5px; top: 2.5px; width: 4px; height: 8px; border: 1.8px solid #fff; border-top: 0; border-left: 0; transform: rotate(45deg); }
+  .opt-label { font-size: 10.5px; font-weight: 700; }
+  .preview { background: #FBF9F5; border: 1px solid var(--line); border-radius: 12px; padding: 8px 10px; margin-top: 7px; }
+  .preview-row { display: flex; align-items: center; gap: 7px; padding: 4px 0; }
+  .preview-name { font-size: 10.5px; font-weight: 700; white-space: nowrap; }
+  .preview-qty { font-size: 9.5px; color: var(--muted); font-weight: 800; margin-left: auto; white-space: nowrap; }
+  .preview-tags { display: flex; gap: 3px; }
+  .preview-tags .tag { font-size: 8px; padding: 2px 4px; }
+
+  .contact { display: flex; align-items: center; gap: 9px; padding: 7px 0; border-bottom: 1px solid #F0EBE2; }
+  .contact:last-child { border-bottom: 0; }
+  .contact .avatar { width: 30px; height: 30px; font-size: 9px; }
+  .contact-name { font-size: 11px; font-weight: 800; }
+  .contact-mail { font-size: 9px; color: var(--muted); margin-top: 1px; }
+  .contact-check { width: 19px; height: 19px; border-radius: 50%; border: 1.5px solid #C8BFB0; background: #fff; margin-left: auto; position: relative; flex: none; }
+  .contact-check.on { background: var(--green); border-color: var(--green); }
+  .contact-check.on::after { content: ""; position: absolute; left: 5px; top: 2px; width: 4px; height: 8px; border: 1.8px solid #fff; border-top: 0; border-left: 0; transform: rotate(45deg); }
+  .seg { display: flex; background: var(--surface-2); border-radius: 9px; padding: 3px; margin-top: 7px; }
+  .seg span { flex: 1; text-align: center; font-size: 9.5px; font-weight: 800; color: var(--muted); padding: 6px 0; border-radius: 7px; }
+  .seg span.on { background: #fff; color: var(--ink); box-shadow: 0 1px 3px rgba(31,36,32,.08); }
+  .link-row { display: flex; align-items: center; gap: 8px; padding: 9px 0; border-top: 1px solid var(--line); margin-top: 8px; font-size: 10.5px; font-weight: 800; color: var(--green); }
+
+  /* ---------- onboarding ---------- */
+  .onboard { flex: 1; padding: 4px 22px 18px; display: flex; flex-direction: column; overflow: hidden; }
+  .onboard-brand { display: flex; align-items: center; gap: 11px; }
+  .onboard-mark { width: 42px; height: 42px; border-radius: 13px; background: var(--green); color: #fff; display: flex; align-items: center; justify-content: center; }
+  .onboard-mark svg { width: 23px; height: 23px; }
+  .onboard-name { font-family: Lora, Georgia, serif; font-size: 27px; font-weight: 600; letter-spacing: -.3px; }
+  .hero-box { margin-top: 17px; height: 228px; border-radius: 26px; background: #E7F2EA; position: relative; overflow: hidden; flex: none; }
+  .hero-box svg { width: 100%; height: 100%; }
+  .hero-pill {
+    position: absolute; background: rgba(255,255,255,.92); border: 1px solid rgba(214,232,219,.9);
+    border-radius: 10px; padding: 6px 9px; font-size: 9.5px; font-weight: 800; color: #2C5F45;
+    box-shadow: 0 5px 12px rgba(44,95,69,.10); display: flex; align-items: center; gap: 5px;
+  }
+  .hero-pill .dot { width: 6px; height: 6px; border-radius: 2px; background: var(--green); }
+  .pill-1 { left: 13px; top: 13px; }
+  .pill-2 { right: 13px; bottom: 13px; color: #8B452E; border-color: #F4D9CB; }
+  .pill-2 .dot { background: var(--terra); }
+  .onboard-copy { margin-top: 16px; }
+  .onboard-title { font-family: Lora, Georgia, serif; font-size: 27px; line-height: 33px; font-weight: 600; letter-spacing: -.4px; margin: 0; }
+  .onboard-sub { font-size: 11.5px; line-height: 17px; color: var(--muted); margin: 6px 0 0; }
+  .benefits { margin-top: 13px; display: flex; flex-direction: column; gap: 7px; }
+  .benefit { display: flex; align-items: center; gap: 9px; font-size: 10.5px; font-weight: 700; color: #3C443D; }
+  .benefit-ico { width: 26px; height: 26px; border-radius: 8px; background: #fff; border: 1px solid var(--line); display: flex; align-items: center; justify-content: center; color: var(--green); flex: none; }
+  .onboard-actions { margin-top: auto; padding-top: 12px; }
+  .google-btn { height: 47px; border-radius: 13px; background: #fff; border: 1px solid var(--line-strong); display: flex; align-items: center; justify-content: center; gap: 9px; font-size: 12.5px; font-weight: 800; box-shadow: 0 4px 10px rgba(31,36,32,.05); }
+  .google-btn svg { width: 18px; height: 18px; }
+  .onboard-note { text-align: center; font-size: 9px; color: var(--muted-2); line-height: 13px; margin: 10px 0 0; }
+
+  .page-foot {
+    max-width: 1240px; margin: 38px auto 0; padding-top: 18px; border-top: 1px solid rgba(210,200,184,.6);
+    display: flex; justify-content: space-between; gap: 20px; color: var(--muted); font-size: 11px; line-height: 17px;
+  }
+  .page-foot b { color: var(--ink); }
+
+  @media (max-width: 1280px) {
+    .gallery { grid-template-columns: repeat(2, 390px); }
+    .page-head { max-width: 840px; }
+    .page-foot { max-width: 840px; }
+  }
+</style>
+</head>
+<body>
+
+<header class="page-head">
+  <div>
+    <div class="brandline">
+      <div class="brandmark"><svg><use href="#i-leaf"/></svg></div>
+      <div>
+        <h1 class="page-title">KitchenFlow</h1>
+        <p class="page-sub">Мокап · v0.1 · декабрь 2026 · светлая тема</p>
+      </div>
+    </div>
+  </div>
+  <div class="page-meta">
+    <span class="meta-pill"><i class="meta-dot" style="background:var(--sage-bg);border:1px solid #C9DCC2"></i> База</span>
+    <span class="meta-pill"><i class="meta-dot" style="background:var(--peach-bg);border:1px solid #F0C9B7"></i> Рецепт</span>
+    <span class="meta-pill"><i class="meta-dot" style="background:var(--neutral-bg);border:1px solid #D8D3C9"></i> Вручную</span>
+    <span class="meta-pill">5 вкладок · теги 10 px · карточки 18 px</span>
+  </div>
+</header>
+
+<main class="gallery">
+
+  <!-- 01 onboarding -->
+  <figure class="shot">
+    <div class="phone">
+      <div class="statusbar"><span>9:41</span><div class="status-icons"><svg><use href="#i-signal"/></svg><svg><use href="#i-wifi"/></svg><svg><use href="#i-battery"/></svg></div></div>
+      <div class="screen">
+        <div class="onboard">
+          <div class="onboard-brand">
+            <div class="onboard-mark"><svg><use href="#i-leaf"/></svg></div>
+            <div class="onboard-name">KitchenFlow</div>
+          </div>
+
+          <div class="hero-box">
+            <svg viewBox="0 0 340 220" aria-hidden="true">
+              <rect width="340" height="220" fill="#E7F2EA"/>
+              <circle cx="282" cy="34" r="46" fill="#D9EBDD" opacity=".7"/>
+              <circle cx="44" cy="190" r="56" fill="#D9EBDD" opacity=".55"/>
+              <ellipse cx="170" cy="191" rx="98" ry="11" fill="#D3E5D8"/>
+              <g transform="translate(76 68) rotate(-7)">
+                <path d="M0 32 C0 10 18 0 36 0 C54 0 72 10 72 32 L72 58 L0 58 Z" fill="#F4D6A6" stroke="#C98A4A" stroke-width="2.4"/>
+                <path d="M18 12 L26 50 M36 8 L44 50 M54 12 L62 50" stroke="#C98A4A" stroke-width="2" opacity=".65"/>
+              </g>
+              <g transform="translate(156 56)">
+                <path d="M0 18 L14 0 H46 L60 18 V78 H0 Z" fill="#FDFBF7" stroke="#2F6B4F" stroke-width="2.4"/>
+                <path d="M14 0 V18 H46 V0" fill="#DFF2E7" stroke="#2F6B4F" stroke-width="2.4"/>
+                <rect x="12" y="36" width="36" height="22" rx="4" fill="#DFF2E7"/>
+                <path d="M18 47 h24" stroke="#2F6B4F" stroke-width="2" opacity=".55"/>
+              </g>
+              <circle cx="93" cy="122" r="20" fill="#E9836A" stroke="#C45D48" stroke-width="2"/>
+              <path d="M93 102 q6 -8 14 -4 q-4 8 -14 4" fill="#4F8A5B"/>
+              <path d="M222 82 q22 -18 40 0 q-18 20 -40 0" fill="#8FBF8F" stroke="#4F8A5B" stroke-width="2"/>
+              <path d="M62 98 H278 L258 168 Q256 174 249 174 H91 Q84 174 82 168 Z" fill="#F7F3EC" stroke="#2F6B4F" stroke-width="3"/>
+              <path d="M62 98 H278" stroke="#2F6B4F" stroke-width="3"/>
+              <path d="M94 118 L104 160 M124 118 L131 160 M154 118 L158 160 M184 118 L185 160 M214 118 L212 160 M244 118 L239 160" stroke="#C9B99F" stroke-width="2" opacity=".65"/>
+              <path d="M110 98 Q170 40 230 98" fill="none" stroke="#2F6B4F" stroke-width="3"/>
+            </svg>
+            <div class="hero-pill pill-1"><i class="dot"></i> 5 рецептов на неделю</div>
+            <div class="hero-pill pill-2"><i class="dot"></i> 28 продуктов</div>
+          </div>
+
+          <div class="onboard-copy">
+            <h2 class="onboard-title">Покупки на неделю без рутины</h2>
+            <p class="onboard-sub">Выберите рецепты. Список соберётся сам: с количествами, источниками и галочками.</p>
+          </div>
+
+          <div class="benefits">
+            <div class="benefit"><span class="benefit-ico"><svg class="icon-sm"><use href="#i-book"/></svg></span> Свои рецепты и заметки</div>
+            <div class="benefit"><span class="benefit-ico"><svg class="icon-sm"><use href="#i-basket"/></svg></span> Базовая корзина и общий список</div>
+            <div class="benefit"><span class="benefit-ico"><svg class="icon-sm"><use href="#i-users"/></svg></span> Доступ для семьи по email</div>
+          </div>
+
+          <div class="onboard-actions">
+            <div class="google-btn"><svg><use href="#i-google"/></svg> Войти с Google</div>
+            <div class="btn btn-ghost" style="height:38px;font-size:11px;margin-top:2px">Начать без аккаунта</div>
+            <p class="onboard-note">Аккаунт нужен для синхронизации и совместных списков.<br>Без него данные останутся на этом устройстве.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+    <figcaption class="shot-caption">
+      <span class="shot-num">01</span>
+      <div><p class="shot-title">Вход</p><p class="shot-desc">Один экран, без карусели. Google — главное действие, анонимный режим — тише.</p></div>
+    </figcaption>
+  </figure>
+
+  <!-- 02 shopping list -->
+  <figure class="shot">
+    <div class="phone">
+      <div class="statusbar"><span>9:41</span><div class="status-icons"><svg><use href="#i-signal"/></svg><svg><use href="#i-wifi"/></svg><svg><use href="#i-battery"/></svg></div></div>
+      <div class="screen">
+        <div class="content">
+          <div class="list-head">
+            <div class="row between">
+              <div>
+                <div class="eyebrow">Семья · 8–14 декабря</div>
+                <h1 class="h1">Покупки</h1>
+              </div>
+              <div class="row gap-8">
+                <div class="avatar-stack">
+                  <span class="avatar av-green">А</span>
+                  <span class="avatar av-sky">М</span>
+                  <span class="avatar av-butter">М</span>
+                </div>
+                <div class="icon-btn"><svg class="icon-sm"><use href="#i-share"/></svg></div>
+              </div>
+            </div>
+
+            <div class="progress-card">
+              <div class="progress-top">
+                <span class="progress-title">Куплено 9 из 24</span>
+                <span class="progress-pct">37%</span>
+              </div>
+              <div class="progress"><i></i></div>
+              <div class="progress-foot"><span>Осталось 15 продуктов</span><span>Синхронизировано</span></div>
+            </div>
+
+            <div class="chips">
+              <span class="chip active">Все <span class="chip-num">24</span></span>
+              <span class="chip">Осталось <span class="chip-num">15</span></span>
+              <span class="chip">Куплено <span class="chip-num">9</span></span>
+            </div>
+          </div>
+
+          <div class="section-head"><span class="section-name">Овощи и фрукты</span><span class="section-count">4 продукта</span></div>
+
+          <div class="item">
+            <span class="check"></span>
+            <div class="item-main">
+              <div class="item-title">Помидоры черри</div>
+              <div class="tags"><span class="tag t-peach">Борщ</span><span class="tag t-mint">Салат с фетой</span><span class="tag t-neutral">+1</span></div>
+            </div>
+            <div class="item-qty">400 г</div>
+          </div>
+
+          <div class="item">
+            <span class="check"></span>
+            <div class="item-main">
+              <div class="item-title">Морковь</div>
+              <div class="tags"><span class="tag t-peach">Борщ</span><span class="tag t-sage">База</span></div>
+            </div>
+            <div class="item-qty">1 кг</div>
+          </div>
+
+          <div class="item">
+            <span class="check"></span>
+            <div class="item-main">
+              <div class="item-title">Авокадо</div>
+              <div class="tags"><span class="tag t-mint">Салат с фетой</span><span class="tag t-neutral">Вручную</span></div>
+            </div>
+            <div class="item-qty">2 шт</div>
+          </div>
+
+          <div class="section-head"><span class="section-name">Молочное и яйца</span><span class="section-count">3 продукта</span></div>
+
+          <div class="item">
+            <span class="check"></span>
+            <div class="item-main">
+              <div class="item-title">Молоко</div>
+              <div class="tags"><span class="tag t-sage">База</span></div>
+            </div>
+            <div class="item-qty">1 л</div>
+          </div>
+
+          <div class="item">
+            <span class="check"></span>
+            <div class="item-main">
+              <div class="item-title">Яйца</div>
+              <div class="tags"><span class="tag t-lilac">Паста карбонара</span><span class="tag t-sage">База</span></div>
+            </div>
+            <div class="item-qty">10 шт</div>
+          </div>
+
+          <div class="section-head"><span class="section-name">Дом и прочее</span><span class="section-count">2 продукта</span></div>
+
+          <div class="item done">
+            <span class="check"></span>
+            <div class="item-main">
+              <div class="item-title">Хлеб</div>
+              <div class="tags"><span class="tag t-sage">База</span><span class="who"><span class="avatar av-green">А</span> Аня</span></div>
+            </div>
+            <div class="item-qty">1 шт</div>
+          </div>
+
+          <div class="item">
+            <span class="check"></span>
+            <div class="item-main">
+              <div class="item-title">Туалетная бумага</div>
+              <div class="tags"><span class="tag t-sage">База</span></div>
+            </div>
+            <div class="item-qty">8 рул.</div>
+          </div>
+        </div>
+        <div class="fab"><svg class="icon"><use href="#i-plus"/></svg></div>
+        <nav class="tabbar">
+          <span class="tab active"><svg class="icon"><use href="#i-basket"/></svg>Список</span>
+          <span class="tab"><svg class="icon"><use href="#i-book"/></svg>Рецепты</span>
+          <span class="tab"><svg class="icon"><use href="#i-calendar"/></svg>План</span>
+          <span class="tab"><svg class="icon"><use href="#i-box"/></svg>База</span>
+          <span class="tab"><svg class="icon"><use href="#i-users"/></svg>Семья</span>
+        </nav>
+      </div>
+    </div>
+    <figcaption class="shot-caption">
+      <span class="shot-num">02</span>
+      <div><p class="shot-title">Список покупок</p><p class="shot-desc">Прогресс, фильтры и облако тегов. «Аня» на купленном хлебе показывает, кто отметил.</p></div>
+    </figcaption>
+  </figure>
+
+  <!-- 03 recipes -->
+  <figure class="shot">
+    <div class="phone">
+      <div class="statusbar"><span>9:41</span><div class="status-icons"><svg><use href="#i-signal"/></svg><svg><use href="#i-wifi"/></svg><svg><use href="#i-battery"/></svg></div></div>
+      <div class="screen">
+        <div class="content">
+          <div class="row between" style="padding-top:2px">
+            <div><div class="eyebrow">12 рецептов</div><h1 class="h1">Рецепты</h1></div>
+            <div class="row gap-6"><div class="icon-btn"><svg class="icon-sm"><use href="#i-search"/></svg></div><div class="icon-btn"><svg class="icon-sm"><use href="#i-plus"/></svg></div></div>
+          </div>
+          <div class="search"><svg class="icon-sm"><use href="#i-search"/></svg> Найти рецепт или продукт</div>
+          <div class="chips">
+            <span class="chip active">Все</span><span class="chip">Быстро</span><span class="chip">Ужин</span><span class="chip">Обед</span><span class="chip">Выпечка</span>
+          </div>
+          <div class="section-head"><span class="section-name">Мои рецепты</span><span class="section-count">12</span></div>
+
+          <div class="recipe-card selected">
+            <div class="thumb" style="background:#FBE6DB">
+              <svg viewBox="0 0 200 140" aria-hidden="true">
+                <rect width="200" height="140" fill="#FBE6DB"/>
+                <ellipse cx="100" cy="112" rx="70" ry="15" fill="#EADCC4"/>
+                <circle cx="100" cy="92" r="56" fill="#FBF7EF" stroke="#E4D6BE" stroke-width="3"/>
+                <path d="M62 86 C72 60 128 60 138 86" fill="none" stroke="#C4694A" stroke-width="5" stroke-linecap="round"/>
+                <path d="M66 95 C80 72 120 72 134 95" fill="none" stroke="#D98A5F" stroke-width="4" stroke-linecap="round"/>
+                <path d="M74 103 C86 84 114 84 126 103" fill="none" stroke="#E0A06F" stroke-width="4" stroke-linecap="round"/>
+                <circle cx="100" cy="77" r="9" fill="#F2C14E" stroke="#D9A62E" stroke-width="2"/>
+                <path d="M88 67 q10 -9 21 -2" fill="none" stroke="#4F8A5B" stroke-width="4" stroke-linecap="round"/>
+                <circle cx="119" cy="91" r="5" fill="#C45D48"/><circle cx="81" cy="93" r="4" fill="#C45D48"/>
+              </svg>
+            </div>
+            <div class="grow">
+              <div class="recipe-title">Паста карбонара</div>
+              <div class="recipe-meta">2 порции · 25 мин · 8 продуктов</div>
+              <div class="recipe-tags"><span class="tag t-peach">Ужин</span><span class="tag t-butter">Быстро</span></div>
+            </div>
+            <span class="select"></span>
+          </div>
+
+          <div class="recipe-card">
+            <div class="thumb" style="background:#FBF1D2">
+              <svg viewBox="0 0 200 140" aria-hidden="true">
+                <rect width="200" height="140" fill="#FBF1D2"/>
+                <ellipse cx="100" cy="112" rx="66" ry="14" fill="#EADCC4"/>
+                <path d="M38 82 H162 L150 122 Q148 128 140 128 H60 Q52 128 50 122 Z" fill="#C4694A" stroke="#A45136" stroke-width="3"/>
+                <ellipse cx="100" cy="82" rx="62" ry="14" fill="#E9836A" stroke="#A45136" stroke-width="3"/>
+                <circle cx="78" cy="82" r="7" fill="#F4D6A6"/><circle cx="112" cy="80" r="6" fill="#8FBF8F"/>
+                <path d="M82 50 q8 -14 0 -26 M100 48 q8 -14 0 -26 M118 50 q8 -14 0 -26" stroke="#C9B99F" stroke-width="3" stroke-linecap="round" fill="none" opacity=".8"/>
+              </svg>
+            </div>
+            <div class="grow">
+              <div class="recipe-title">Борщ с говядиной</div>
+              <div class="recipe-meta">6 порций · 2 ч · 12 продуктов</div>
+              <div class="recipe-tags"><span class="tag t-peach">Обед</span><span class="tag t-sage">На неделю</span></div>
+            </div>
+            <span class="select"></span>
+          </div>
+
+          <div class="recipe-card">
+            <div class="thumb" style="background:#E4EEE0">
+              <svg viewBox="0 0 200 140" aria-hidden="true">
+                <rect width="200" height="140" fill="#E4EEE0"/>
+                <ellipse cx="100" cy="112" rx="68" ry="15" fill="#D6E0CF"/>
+                <circle cx="100" cy="92" r="56" fill="#FBF7EF" stroke="#DDE5D6" stroke-width="3"/>
+                <path d="M62 94 q10 -28 36 -22 q2 24 -18 34 q-16 2 -18 -12" fill="#8FBF8F" stroke="#4F8A5B" stroke-width="2"/>
+                <path d="M102 96 q18 -24 38 -10 q-4 22 -24 26 q-14 0 -14 -16" fill="#A9D0A3" stroke="#4F8A5B" stroke-width="2"/>
+                <circle cx="82" cy="82" r="8" fill="#E9836A"/><circle cx="118" cy="104" r="7" fill="#E9836A"/>
+                <path d="M112 74 q8 -8 16 -2" stroke="#C4694A" stroke-width="3" stroke-linecap="round"/>
+              </svg>
+            </div>
+            <div class="grow">
+              <div class="recipe-title">Салат с фетой и черри</div>
+              <div class="recipe-meta">2 порции · 15 мин · 7 продуктов</div>
+              <div class="recipe-tags"><span class="tag t-peach">Ужин</span><span class="tag t-butter">Быстро</span></div>
+            </div>
+            <span class="select"></span>
+          </div>
+
+          <div class="recipe-card" style="opacity:.9">
+            <div class="thumb" style="background:#EDE7F9">
+              <svg viewBox="0 0 200 140" aria-hidden="true">
+                <rect width="200" height="140" fill="#EDE7F9"/>
+                <ellipse cx="100" cy="110" rx="62" ry="14" fill="#DCD2EE"/>
+                <path d="M45 78 H155 L146 116 Q144 122 136 122 H64 Q56 122 54 116 Z" fill="#FBF7EF" stroke="#C9BDE0" stroke-width="3"/>
+                <ellipse cx="100" cy="78" rx="55" ry="12" fill="#F4D6A6" stroke="#D9B77E" stroke-width="2"/>
+                <circle cx="82" cy="78" r="6" fill="#C45D48"/><circle cx="105" cy="76" r="5" fill="#8FBF8F"/><circle cx="122" cy="80" r="4" fill="#C45D48"/>
+              </svg>
+            </div>
+            <div class="grow">
+              <div class="recipe-title">Овсянка с ягодами</div>
+              <div class="recipe-meta">2 порции · 10 мин · 5 продуктов</div>
+              <div class="recipe-tags"><span class="tag t-sky">Завтрак</span><span class="tag t-butter">Быстро</span></div>
+            </div>
+            <span class="select"></span>
+          </div>
+        </div>
+        <div class="selectbar">
+          <div><div class="count">Выбрано</div><div style="font-size:13px;font-weight:800">1 рецепт</div></div>
+          <div class="action">Добавить в план <svg class="icon-sm"><use href="#i-chevron-right"/></svg></div>
+        </div>
+        <nav class="tabbar">
+          <span class="tab"><svg class="icon"><use href="#i-basket"/></svg>Список</span>
+          <span class="tab active"><svg class="icon"><use href="#i-book"/></svg>Рецепты</span>
+          <span class="tab"><svg class="icon"><use href="#i-calendar"/></svg>План</span>
+          <span class="tab"><svg class="icon"><use href="#i-box"/></svg>База</span>
+          <span class="tab"><svg class="icon"><use href="#i-users"/></svg>Семья</span>
+        </nav>
+      </div>
+    </div>
+    <figcaption class="shot-caption">
+      <span class="shot-num">03</span>
+      <div><p class="shot-title">Рецепты</p><p class="shot-desc">Поиск по названию и продуктам, фильтры, режим выбора нескольких рецептов в план.</p></div>
+    </figcaption>
+  </figure>
+
+  <!-- 04 recipe detail -->
+  <figure class="shot">
+    <div class="phone">
+      <div class="statusbar"><span>9:41</span><div class="status-icons"><svg><use href="#i-signal"/></svg><svg><use href="#i-wifi"/></svg><svg><use href="#i-battery"/></svg></div></div>
+      <div class="screen">
+        <div class="content" style="padding:0">
+          <div class="detail-top">
+            <div class="row between" style="padding-top:2px">
+              <div class="icon-btn plain"><svg class="icon"><use href="#i-arrow-left"/></svg></div>
+              <div class="row gap-6"><div class="icon-btn plain"><svg class="icon-sm"><use href="#i-share"/></svg></div><div class="icon-btn plain"><svg class="icon-sm"><use href="#i-more"/></svg></div></div>
+            </div>
+
+            <div class="hero">
+              <span class="hero-tag tag" style="background:rgba(255,255,255,.9);color:#A45236;border:1px solid #F0C9B7">Ужин</span>
+              <svg viewBox="0 0 200 140" aria-hidden="true">
+                <ellipse cx="100" cy="116" rx="78" ry="15" fill="#EADCC4"/>
+                <circle cx="100" cy="92" r="58" fill="#FBF7EF" stroke="#E4D6BE" stroke-width="3"/>
+                <path d="M61 86 C71 58 129 58 139 86" fill="none" stroke="#C4694A" stroke-width="5" stroke-linecap="round"/>
+                <path d="M65 95 C79 70 121 70 135 95" fill="none" stroke="#D98A5F" stroke-width="4" stroke-linecap="round"/>
+                <path d="M73 103 C85 83 115 83 127 103" fill="none" stroke="#E0A06F" stroke-width="4" stroke-linecap="round"/>
+                <circle cx="100" cy="76" r="9" fill="#F2C14E" stroke="#D9A62E" stroke-width="2"/>
+                <path d="M88 66 q10 -9 21 -2" fill="none" stroke="#4F8A5B" stroke-width="4" stroke-linecap="round"/>
+                <circle cx="119" cy="91" r="5" fill="#C45D48"/><circle cx="81" cy="93" r="4" fill="#C45D48"/>
+              </svg>
+            </div>
+
+            <h2 class="detail-title">Паста карбонара</h2>
+            <div class="detail-meta">
+              <span><svg class="icon-xs"><use href="#i-users"/></svg> 2 порции</span>
+              <span><svg class="icon-xs"><use href="#i-clock"/></svg> 25 мин</span>
+              <span><svg class="icon-xs"><use href="#i-basket"/></svg> 8 продуктов</span>
+            </div>
+            <div class="row gap-6" style="margin-top:8px">
+              <span class="avatar av-green" style="width:22px;height:22px;font-size:8px">А</span>
+              <span class="small muted" style="font-weight:700">Рецепт Ани · общий</span>
+              <span class="tag t-sage">В плане</span>
+            </div>
+
+            <div class="ing-head" style="margin-top:13px"><span class="section-name">Ингредиенты · 8</span><span class="link" style="font-size:10px">Добавить всё</span></div>
+
+            <div class="ing-row"><div><div class="ing-name">Спагетти</div></div><div class="ing-qty">200 г</div></div>
+            <div class="ing-row"><div><div class="ing-name">Гуанчале</div><div class="ing-note">или панчетта</div></div><div class="ing-qty">120 г</div></div>
+            <div class="ing-row"><div><div class="ing-name">Яйца</div><div class="ing-note">2 желтка + 1 целое</div></div><div class="ing-qty">3 шт</div></div>
+            <div class="ing-row"><div><div class="ing-name">Пармезан</div><div class="ing-note">мелко натереть</div></div><div class="ing-qty">60 г</div></div>
+            <div class="ing-row"><div><div class="ing-name">Чёрный перец</div></div><div class="ing-qty">по вкусу</div></div>
+
+            <div class="section-head" style="margin-top:9px"><span class="section-name">Приготовление</span><span class="section-count">5 шагов</span></div>
+            <div class="step"><span class="step-num">1</span><div class="step-text">Поставить воду, посолить и отварить спагетти до аль денте.</div></div>
+            <div class="step"><span class="step-num">2</span><div class="step-text">Обжарить гуанчале без масла, пока не вытопится жир.</div></div>
+            <div class="link" style="font-size:9.5px;margin-top:1px">Все 5 шагов</div>
+
+            <div class="section-head" style="margin-top:8px"><span class="section-name">Заметки</span><span class="section-count">3</span></div>
+            <div class="note-row">
+              <span class="note-ico" style="background:#FBE6DB;color:#A45236"><svg class="icon-sm"><use href="#i-video"/></svg></span>
+              <div class="grow"><div class="note-title">Видео: соус без сливок</div><div class="note-sub">YouTube · 4:12</div></div>
+              <span class="note-time">Открыть</span>
+            </div>
+            <div class="note-row">
+              <span class="note-ico" style="background:#E3EEF9;color:#2F5F8A"><svg class="icon-sm"><use href="#i-link"/></svg></span>
+              <div class="grow"><div class="note-title">Оригинал рецепта</div><div class="note-sub">seriouseats.com</div></div>
+              <span class="note-time">Ссылка</span>
+            </div>
+          </div>
+        </div>
+        <div class="bottom-action">
+          <div class="btn btn-primary"><svg class="icon-sm"><use href="#i-basket"/></svg> Добавить в список</div>
+          <div class="icon-btn"><svg class="icon-sm"><use href="#i-calendar"/></svg></div>
+        </div>
+      </div>
+    </div>
+    <figcaption class="shot-caption">
+      <span class="shot-num">04</span>
+      <div><p class="shot-title">Рецепт</p><p class="shot-desc">Три блока: ингредиенты, приготовление, заметки. Количество — справа, источники не нужны.</p></div>
+    </figcaption>
+  </figure>
+
+  <!-- 05 plan -->
+  <figure class="shot">
+    <div class="phone">
+      <div class="statusbar"><span>9:41</span><div class="status-icons"><svg><use href="#i-signal"/></svg><svg><use href="#i-wifi"/></svg><svg><use href="#i-battery"/></svg></div></div>
+      <div class="screen">
+        <div class="content">
+          <div class="row between" style="padding-top:2px">
+            <div><div class="eyebrow">8–14 декабря</div><h1 class="h1">План</h1></div>
+            <div class="icon-btn"><svg class="icon-sm"><use href="#i-plus"/></svg></div>
+          </div>
+
+          <div class="plan-switch"><span class="on">Неделя</span><span>Две недели</span></div>
+
+          <div class="plan-summary">
+            <div class="row between">
+              <div><div class="summary-num">5 рецептов</div><div class="summary-sub">28 продуктов · 7 из базы</div></div>
+              <div class="btn btn-primary btn-sm" style="padding:0 13px">Собрать список</div>
+            </div>
+          </div>
+
+          <div class="day">
+            <div class="date-badge today"><span class="date-dow">Пн</span><span class="date-num">8</span></div>
+            <div class="day-card">
+              <div class="meal"><span class="meal-dot" style="background:#A9C7E8"></span><span class="meal-label">Завтрак</span><span class="meal-title">Овсянка с ягодами</span></div>
+              <div class="meal"><span class="meal-dot" style="background:#D98A5F"></span><span class="meal-label">Ужин</span><span class="meal-title">Паста карбонара</span></div>
+            </div>
+          </div>
+
+          <div class="day">
+            <div class="date-badge"><span class="date-dow">Вт</span><span class="date-num">9</span></div>
+            <div class="day-card">
+              <div class="meal"><span class="meal-dot" style="background:#C4694A"></span><span class="meal-label">Обед</span><span class="meal-title">Борщ с говядиной</span></div>
+              <div class="meal"><span class="meal-dot" style="background:#8FBF8F"></span><span class="meal-label">Ужин</span><span class="meal-title">Салат с фетой</span></div>
+            </div>
+          </div>
+
+          <div class="day">
+            <div class="date-badge"><span class="date-dow">Ср</span><span class="date-num">10</span></div>
+            <div class="day-card">
+              <div class="meal-add"><svg class="icon-xs"><use href="#i-plus"/></svg> Добавить рецепт</div>
+              <div class="meal-add" style="border-top:1px solid #F5F0E8"><svg class="icon-xs"><use href="#i-plus"/></svg> Добавить рецепт</div>
+            </div>
+          </div>
+
+          <div class="day">
+            <div class="date-badge"><span class="date-dow">Чт</span><span class="date-num">11</span></div>
+            <div class="day-card">
+              <div class="meal"><span class="meal-dot" style="background:#F2C14E"></span><span class="meal-label">Завтрак</span><span class="meal-title">Омлет с сыром</span></div>
+              <div class="meal-add"><svg class="icon-xs"><use href="#i-plus"/></svg> Добавить рецепт</div>
+            </div>
+          </div>
+        </div>
+        <nav class="tabbar">
+          <span class="tab"><svg class="icon"><use href="#i-basket"/></svg>Список</span>
+          <span class="tab"><svg class="icon"><use href="#i-book"/></svg>Рецепты</span>
+          <span class="tab active"><svg class="icon"><use href="#i-calendar"/></svg>План</span>
+          <span class="tab"><svg class="icon"><use href="#i-box"/></svg>База</span>
+          <span class="tab"><svg class="icon"><use href="#i-users"/></svg>Семья</span>
+        </nav>
+      </div>
+    </div>
+    <figcaption class="shot-caption">
+      <span class="shot-num">05</span>
+      <div><p class="shot-title">План на неделю</p><p class="shot-desc">Дни и слоты, сводка сверху. «Собрать список» — главное действие экрана.</p></div>
+    </figcaption>
+  </figure>
+
+  <!-- 06 build sheet -->
+  <figure class="shot">
+    <div class="phone">
+      <div class="statusbar"><span>9:41</span><div class="status-icons"><svg><use href="#i-signal"/></svg><svg><use href="#i-wifi"/></svg><svg><use href="#i-battery"/></svg></div></div>
+      <div class="screen">
+        <div class="content" style="padding:0">
+          <div style="padding:2px 18px">
+            <div class="eyebrow">8–14 декабря</div><h1 class="h1">План</h1>
+            <div class="plan-switch"><span class="on">Неделя</span><span>Две недели</span></div>
+            <div class="plan-summary">
+              <div class="summary-num">5 рецептов</div><div class="summary-sub">28 продуктов · 7 из базы</div>
+            </div>
+            <div class="day">
+              <div class="date-badge today"><span class="date-dow">Пн</span><span class="date-num">8</span></div>
+              <div class="day-card">
+                <div class="meal"><span class="meal-dot" style="background:#A9C7E8"></span><span class="meal-label">Завтрак</span><span class="meal-title">Овсянка с ягодами</span></div>
+                <div class="meal"><span class="meal-dot" style="background:#D98A5F"></span><span class="meal-label">Ужин</span><span class="meal-title">Паста карбонара</span></div>
+              </div>
+            </div>
+            <div class="day">
+              <div class="date-badge"><span class="date-dow">Вт</span><span class="date-num">9</span></div>
+              <div class="day-card">
+                <div class="meal"><span class="meal-dot" style="background:#C4694A"></span><span class="meal-label">Обед</span><span class="meal-title">Борщ с говядиной</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="dim"></div>
+        <div class="sheet">
+          <div class="handle"></div>
+          <h2>Собрать список</h2>
+          <div class="sheet-sub">Неделя 8–14 декабря · проверим, что изменится</div>
+
+          <div style="margin-top:9px">
+            <div class="sum-row"><span class="sum-ico"><svg class="icon-sm"><use href="#i-book"/></svg></span> 5 рецептов</div>
+            <div class="sum-row"><span class="sum-ico"><svg class="icon-sm"><use href="#i-box"/></svg></span> 7 продуктов из базовой корзины</div>
+            <div class="sum-row"><span class="sum-ico"><svg class="icon-sm"><use href="#i-refresh"/></svg></span> 3 продукта уже в списке — обновим количество</div>
+          </div>
+
+          <div class="divider"></div>
+
+          <div class="opt"><span class="box"></span><span class="opt-label">Учесть базовую корзину</span></div>
+          <div class="opt"><span class="box"></span><span class="opt-label">Сохранить отметки «куплено»</span></div>
+
+          <div class="row between" style="margin-top:6px">
+            <span class="caption">Получится</span><span style="font-size:11px;font-weight:800;color:var(--green)">28 продуктов</span>
+          </div>
+
+          <div class="preview">
+            <div class="preview-row"><span class="preview-name">Помидоры черри</span><span class="preview-tags"><span class="tag t-peach">Борщ</span><span class="tag t-mint">Салат</span></span><span class="preview-qty">600 г</span></div>
+            <div class="preview-row"><span class="preview-name">Молоко</span><span class="preview-tags"><span class="tag t-sage">База</span></span><span class="preview-qty">1 л</span></div>
+            <div class="preview-row"><span class="preview-name">Спагетти</span><span class="preview-tags"><span class="tag t-lilac">Паста</span></span><span class="preview-qty">400 г</span></div>
+          </div>
+
+          <div class="btn btn-primary" style="margin-top:10px">Собрать 28 продуктов</div>
+          <div class="btn btn-ghost" style="height:34px;font-size:11px">Отмена</div>
+        </div>
+      </div>
+    </div>
+    <figcaption class="shot-caption">
+      <span class="shot-num">06</span>
+      <div><p class="shot-title">Сборка списка</p><p class="shot-desc">Предпросмотр до записи: что добавится, что обновится. Молчаливой перезаписи нет.</p></div>
+    </figcaption>
+  </figure>
+
+  <!-- 07 base basket -->
+  <figure class="shot">
+    <div class="phone">
+      <div class="statusbar"><span>9:41</span><div class="status-icons"><svg><use href="#i-signal"/></svg><svg><use href="#i-wifi"/></svg><svg><use href="#i-battery"/></svg></div></div>
+      <div class="screen">
+        <div class="content">
+          <div class="row between" style="padding-top:2px">
+            <div><div class="eyebrow">Постоянные покупки</div><h1 class="h1">Базовая корзина</h1></div>
+            <div class="icon-btn plain"><svg class="icon-sm"><use href="#i-info"/></svg></div>
+          </div>
+
+          <div class="base-toggle">
+            <div class="grow"><div style="font-size:11px;font-weight:800">Добавлять в новые списки</div><div style="font-size:9px;color:#5A7A63;margin-top:1px;font-weight:600">7 из 9 продуктов включены</div></div>
+            <span class="switch"></span>
+          </div>
+
+          <div class="section-head"><span class="section-name">Хлеб и выпечка</span><span class="section-count">2</span></div>
+          <div class="base-item"><div><div class="base-name">Хлеб</div><div class="base-qty" style="margin-top:1px">Каждую неделю</div></div><div class="base-qty">1 шт</div><span class="mini-check on"></span></div>
+          <div class="base-item"><div><div class="base-name">Багет</div><div class="base-qty" style="margin-top:1px">По желанию</div></div><div class="base-qty">1 шт</div><span class="mini-check"></span></div>
+
+          <div class="section-head"><span class="section-name">Молочное</span><span class="section-count">3</span></div>
+          <div class="base-item"><div><div class="base-name">Молоко</div><div class="base-qty" style="margin-top:1px">2,5%</div></div><div class="base-qty">1 л</div><span class="mini-check on"></span></div>
+          <div class="base-item"><div><div class="base-name">Яйца</div><div class="base-qty" style="margin-top:1px">С1</div></div><div class="base-qty">10 шт</div><span class="mini-check on"></span></div>
+          <div class="base-item"><div><div class="base-name">Сыр</div><div class="base-qty" style="margin-top:1px">Российский</div></div><div class="base-qty">200 г</div><span class="mini-check on"></span></div>
+
+          <div class="section-head"><span class="section-name">Фрукты</span><span class="section-count">2</span></div>
+          <div class="base-item"><div><div class="base-name">Яблоки</div></div><div class="base-qty">1 кг</div><span class="mini-check on"></span></div>
+          <div class="base-item"><div><div class="base-name">Бананы</div></div><div class="base-qty">1 кг</div><span class="mini-check on"></span></div>
+
+          <div class="section-head"><span class="section-name">Дом</span><span class="section-count">2</span></div>
+          <div class="base-item"><div><div class="base-name">Туалетная бумага</div></div><div class="base-qty">8 рул.</div><span class="mini-check on"></span></div>
+          <div class="base-item"><div><div class="base-name">Средство для посуды</div></div><div class="base-qty">1 шт</div><span class="mini-check"></span></div>
+
+          <div class="add-line"><svg class="icon-xs"><use href="#i-plus"/></svg> Добавить продукт</div>
+        </div>
+        <nav class="tabbar">
+          <span class="tab"><svg class="icon"><use href="#i-basket"/></svg>Список</span>
+          <span class="tab"><svg class="icon"><use href="#i-book"/></svg>Рецепты</span>
+          <span class="tab"><svg class="icon"><use href="#i-calendar"/></svg>План</span>
+          <span class="tab active"><svg class="icon"><use href="#i-box"/></svg>База</span>
+          <span class="tab"><svg class="icon"><use href="#i-users"/></svg>Семья</span>
+        </nav>
+      </div>
+    </div>
+    <figcaption class="shot-caption">
+      <span class="shot-num">07</span>
+      <div><p class="shot-title">Базовая корзина</p><p class="shot-desc">Постоянные покупки с количеством и категорией. Переключатель решает, попадут ли они в список.</p></div>
+    </figcaption>
+  </figure>
+
+  <!-- 08 family -->
+  <figure class="shot">
+    <div class="phone">
+      <div class="statusbar"><span>9:41</span><div class="status-icons"><svg><use href="#i-signal"/></svg><svg><use href="#i-wifi"/></svg><svg><use href="#i-battery"/></svg></div></div>
+      <div class="screen">
+        <div class="content">
+          <div class="row between" style="padding-top:2px">
+            <div><div class="eyebrow">Доступ и приглашения</div><h1 class="h1">Семья и друзья</h1></div>
+            <div class="icon-btn"><svg class="icon-sm"><use href="#i-plus"/></svg></div>
+          </div>
+
+          <div class="space-card">
+            <div class="row between">
+              <div class="row gap-10">
+                <div class="avatar-stack">
+                  <span class="avatar av-green" style="width:34px;height:34px;font-size:11px">А</span>
+                  <span class="avatar av-sky" style="width:34px;height:34px;font-size:11px">М</span>
+                  <span class="avatar av-butter" style="width:34px;height:34px;font-size:11px">М</span>
+                </div>
+                <div><div style="font-size:12px;font-weight:800">Наша семья</div><div style="font-size:9.5px;color:#8A6A57;margin-top:1px;font-weight:600">3 участника · список и рецепты общие</div></div>
+              </div>
+              <span class="tag t-sage">Активно</span>
+            </div>
+          </div>
+
+          <div class="section-head"><span class="section-name">Участники</span><span class="section-count">3</span></div>
+          <div class="member">
+            <span class="avatar av-green">А</span>
+            <div><div class="member-name">Аня</div><div class="member-mail">anya@gmail.com</div></div>
+            <span class="role role-owner">Владелец</span>
+            <svg class="icon-xs muted-2"><use href="#i-more"/></svg>
+          </div>
+          <div class="member">
+            <span class="avatar av-sky">М</span>
+            <div><div class="member-name">Максим</div><div class="member-mail">max@gmail.com</div></div>
+            <span class="role role-edit">Редактор</span>
+            <svg class="icon-xs muted-2"><use href="#i-more"/></svg>
+          </div>
+          <div class="member">
+            <span class="avatar av-butter">М</span>
+            <div><div class="member-name">Мама</div><div class="member-mail">mama@mail.ru</div></div>
+            <span class="role role-view">Просмотр</span>
+            <svg class="icon-xs muted-2"><use href="#i-more"/></svg>
+          </div>
+
+          <div class="invite-box">
+            <div class="caption" style="margin-bottom:6px">Пригласить по email</div>
+            <div class="row gap-6"><span class="input">name@mail.ru</span><span class="btn btn-primary btn-sm" style="padding:0 12px">Пригласить</span></div>
+            <div style="font-size:8.5px;color:var(--muted-2);margin-top:6px;line-height:12px">Приглашение появится в приложении. Ссылку можно скопировать и отправить в мессенджере.</div>
+          </div>
+
+          <div class="section-head"><span class="section-name">Ожидают ответа</span><span class="section-count">1</span></div>
+          <div class="pending">
+            <span class="avatar av-lilac">О</span>
+            <div class="grow"><div class="pending-mail">olga@mail.ru</div><div class="pending-state">Приглашение отправлено · 2 дня назад</div></div>
+            <span class="link" style="font-size:9.5px">Отменить</span>
+          </div>
+
+          <div class="section-head"><span class="section-name">Со мной поделились</span><span class="section-count">2</span></div>
+          <div class="shared-row">
+            <span class="shared-icon" style="background:#E3EEF9;color:#2F5F8A"><svg class="icon-sm"><use href="#i-basket"/></svg></span>
+            <div class="grow"><div class="shared-title">Дача · список покупок</div><div class="shared-sub">Максим · можно редактировать</div></div>
+            <svg class="icon-xs muted-2"><use href="#i-chevron-right"/></svg>
+          </div>
+          <div class="shared-row">
+            <span class="shared-icon" style="background:#FBF1D2;color:#8A6A1F"><svg class="icon-sm"><use href="#i-book"/></svg></span>
+            <div class="grow"><div class="shared-title">Шарлотка</div><div class="shared-sub">Мама · только просмотр</div></div>
+            <svg class="icon-xs muted-2"><use href="#i-chevron-right"/></svg>
+          </div>
+        </div>
+        <nav class="tabbar">
+          <span class="tab"><svg class="icon"><use href="#i-basket"/></svg>Список</span>
+          <span class="tab"><svg class="icon"><use href="#i-book"/></svg>Рецепты</span>
+          <span class="tab"><svg class="icon"><use href="#i-calendar"/></svg>План</span>
+          <span class="tab"><svg class="icon"><use href="#i-box"/></svg>База</span>
+          <span class="tab active"><svg class="icon"><use href="#i-users"/></svg>Семья</span>
+        </nav>
+      </div>
+    </div>
+    <figcaption class="shot-caption">
+      <span class="shot-num">08</span>
+      <div><p class="shot-title">Семья и друзья</p><p class="shot-desc">Участники, роли, приглашение по email и то, чем поделились со мной.</p></div>
+    </figcaption>
+  </figure>
+
+  <!-- 09 share sheet -->
+  <figure class="shot">
+    <div class="phone">
+      <div class="statusbar"><span>9:41</span><div class="status-icons"><svg><use href="#i-signal"/></svg><svg><use href="#i-wifi"/></svg><svg><use href="#i-battery"/></svg></div></div>
+      <div class="screen">
+        <div class="content">
+          <div class="list-head">
+            <div class="row between">
+              <div><div class="eyebrow">Семья · 8–14 декабря</div><h1 class="h1">Покупки</h1></div>
+              <div class="icon-btn"><svg class="icon-sm"><use href="#i-share"/></svg></div>
+            </div>
+            <div class="progress-card">
+              <div class="progress-top"><span class="progress-title">Куплено 9 из 24</span><span class="progress-pct">37%</span></div>
+              <div class="progress"><i></i></div>
+              <div class="progress-foot"><span>Осталось 15 продуктов</span><span>Синхронизировано</span></div>
+            </div>
+            <div class="chips"><span class="chip active">Все 24</span><span class="chip">Осталось 15</span></div>
+          </div>
+          <div class="section-head"><span class="section-name">Овощи и фрукты</span><span class="section-count">4</span></div>
+          <div class="item"><span class="check"></span><div><div class="item-title">Помидоры черри</div><div class="tags"><span class="tag t-peach">Борщ</span><span class="tag t-mint">Салат с фетой</span></div></div><div class="item-qty">400 г</div></div>
+          <div class="item"><span class="check"></span><div><div class="item-title">Морковь</div><div class="tags"><span class="tag t-peach">Борщ</span><span class="tag t-sage">База</span></div></div><div class="item-qty">1 кг</div></div>
+        </div>
+        <div class="dim"></div>
+        <div class="sheet" style="padding-bottom:16px">
+          <div class="handle"></div>
+          <h2>Поделиться списком</h2>
+          <div class="sheet-sub">Неделя 8–14 декабря · выберите, кому открыть доступ</div>
+
+          <div style="margin-top:8px">
+            <div class="contact">
+              <span class="avatar av-sky">М</span>
+              <div><div class="contact-name">Максим</div><div class="contact-mail">max@gmail.com</div></div>
+              <span class="contact-check on"></span>
+            </div>
+            <div class="contact">
+              <span class="avatar av-butter">М</span>
+              <div><div class="contact-name">Мама</div><div class="contact-mail">mama@mail.ru</div></div>
+              <span class="contact-check on"></span>
+            </div>
+            <div class="contact">
+              <span class="avatar av-lilac">О</span>
+              <div><div class="contact-name">Оля</div><div class="contact-mail">olga@mail.ru</div></div>
+              <span class="contact-check"></span>
+            </div>
+            <div class="contact" style="border-bottom:0">
+              <span class="avatar" style="background:#F0EBE2;color:var(--green)"><svg class="icon-xs"><use href="#i-plus"/></svg></span>
+              <div><div class="contact-name" style="color:var(--green)">Пригласить по email</div><div class="contact-mail">Человек получит ссылку</div></div>
+            </div>
+          </div>
+
+          <div class="caption" style="margin-top:7px">Права</div>
+          <div class="seg"><span class="on">Может отмечать</span><span>Только смотреть</span></div>
+
+          <div class="link-row"><svg class="icon-sm"><use href="#i-copy"/></svg> Скопировать ссылку <span style="margin-left:auto;color:var(--muted-2);font-weight:600;font-size:9px">kitchenflow.app/i/7f3a</span></div>
+
+          <div class="btn btn-primary" style="margin-top:8px">Поделиться с 2</div>
+        </div>
+      </div>
+    </div>
+    <figcaption class="shot-caption">
+      <span class="shot-num">09</span>
+      <div><p class="shot-title">Поделиться</p><p class="shot-desc">Шторка поверх списка: контакты, роль и ссылка. Контекст не теряется.</p></div>
+    </figcaption>
+  </figure>
+
+</main>
+
+<footer class="page-foot">
+  <div><b>Статичный мокап.</b> Реальные экраны — Compose Material 3. Палитра, типографика и правила тегов: <b>docs/DESIGN.md</b>.</div>
+  <div style="text-align:right">9 экранов · 390 × 844 · KitchenFlow v0.1</div>
+</footer>
+
+<!-- icons -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-leaf" viewBox="0 0 24 24">
+      <path d="M20 4c-7 0-13 3-13 9a6 6 0 0 0 6 6c6 0 7-8 7-15Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+      <path d="M4 21c2-7 7-11 12-13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="i-basket" viewBox="0 0 24 24">
+      <path d="M4 9.5h16l-1.4 9a2 2 0 0 1-2 1.5H7.4a2 2 0 0 1-2-1.5l-1.4-9Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+      <path d="M8.2 9.5 12 4l3.8 5.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+      <path d="M9.2 13v3.2M14.8 13v3.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="i-book" viewBox="0 0 24 24">
+      <path d="M5 4.5h9a3 3 0 0 1 3 3V20H8a3 3 0 0 1-3-3V4.5Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+      <path d="M17 7.5h2.5v12H17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+      <path d="M8 8.5h5M8 12h5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="i-calendar" viewBox="0 0 24 24">
+      <rect x="3.5" y="5.5" width="17" height="15" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.8"/>
+      <path d="M7.5 3.5v4M16.5 3.5v4M3.5 10h17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+      <path d="M8 14h2M14 14h2M8 17.5h2M14 17.5h2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="i-box" viewBox="0 0 24 24">
+      <path d="M4 8.5 12 4l8 4.5v8L12 21l-8-4.5v-8Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+      <path d="M4 8.5 12 13l8-4.5M12 13v8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="i-users" viewBox="0 0 24 24">
+      <circle cx="9" cy="8" r="3.2" fill="none" stroke="currentColor" stroke-width="1.8"/>
+      <path d="M3.5 20c.5-3.5 2.6-5.5 5.5-5.5S14 16.5 14.5 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+      <path d="M15 5.4a3 3 0 0 1 0 5.2M17.5 14.8c1.8.7 2.8 2.5 3 4.7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="5.8" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="m15 15 4.5 4.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+    <symbol id="i-share" viewBox="0 0 24 24"><circle cx="18" cy="5.5" r="2.5" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="6" cy="12" r="2.5" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="18" cy="18.5" r="2.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="m8.2 10.8 7.6-4M8.2 13.2l7.6 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+    <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.5" fill="currentColor"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/><circle cx="19" cy="12" r="1.5" fill="currentColor"/></symbol>
+    <symbol id="i-chevron-right" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-arrow-left" viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 7v5.3l3.2 2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+    <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 13.5a4 4 0 0 0 5.7 0l2.1-2.1a4 4 0 0 0-5.7-5.7l-1.2 1.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M14 10.5a4 4 0 0 0-5.7 0l-2.1 2.1a4 4 0 0 0 5.7 5.7l1.2-1.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+    <symbol id="i-video" viewBox="0 0 24 24"><rect x="3.5" y="6" width="13" height="12" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="m16.5 10 4-2.2v8.4l-4-2.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="m9 9.5 4 2.5-4 2.5v-5Z" fill="currentColor"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 11v5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="12" cy="7.8" r="1" fill="currentColor"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M19 12a7 7 0 1 1-2-4.9" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M19 4.5V9h-4.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="11" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+    <symbol id="i-google" viewBox="0 0 24 24">
+      <path fill="#4285F4" d="M21.6 12.2c0-.7-.1-1.4-.2-2H12v3.8h5.4a4.6 4.6 0 0 1-2 3v2.5h3.2c1.9-1.7 3-4.3 3-7.3Z"/>
+      <path fill="#34A853" d="M12 22c2.7 0 5-.9 6.6-2.5l-3.2-2.5c-.9.6-2 .9-3.4.9-2.6 0-4.8-1.8-5.6-4.2H3.1v2.6A10 10 0 0 0 12 22Z"/>
+      <path fill="#FBBC05" d="M6.4 13.7a6 6 0 0 1 0-3.4V7.7H3.1a10 10 0 0 0 0 8.6l3.3-2.6Z"/>
+      <path fill="#EA4335" d="M12 5.9c1.5 0 2.8.5 3.8 1.5l2.8-2.8A9.6 9.6 0 0 0 12 2a10 10 0 0 0-8.9 5.7l3.3 2.6C7.2 7.7 9.4 5.9 12 5.9Z"/>
+    </symbol>
+    <symbol id="i-signal" viewBox="0 0 16 16"><rect x="1" y="10" width="2.2" height="4" rx=".6" fill="currentColor"/><rect x="4.7" y="8" width="2.2" height="6" rx=".6" fill="currentColor"/><rect x="8.4" y="5.5" width="2.2" height="8.5" rx=".6" fill="currentColor"/><rect x="12.1" y="3" width="2.2" height="11" rx=".6" fill="currentColor" opacity=".35"/></symbol>
+    <symbol id="i-wifi" viewBox="0 0 16 16"><path d="M2.2 6.2a8.4 8.4 0 0 1 11.6 0M4.6 8.7a5 5 0 0 1 6.8 0M7.1 11.2a1.9 1.9 0 0 1 1.8 0" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/><circle cx="8" cy="13" r="1" fill="currentColor"/></symbol>
+    <symbol id="i-battery" viewBox="0 0 18 16"><rect x="1.5" y="4" width="13" height="8" rx="2" fill="none" stroke="currentColor" stroke-width="1.2"/><rect x="3.2" y="5.7" width="8.4" height="4.6" rx="1" fill="currentColor"/><path d="M15.2 6.2v3.6" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></symbol>
+  </defs>
+</svg>
+
+<script>
+  document.querySelectorAll('.check').forEach(el => {
+    el.addEventListener('click', () => el.closest('.item').classList.toggle('done'));
+  });
+  document.querySelectorAll('.mini-check').forEach(el => {
+    el.addEventListener('click', () => el.classList.toggle('on'));
+  });
+  document.querySelectorAll('.chip').forEach(el => {
+    el.addEventListener('click', () => {
+      const group = el.parentElement;
+      group.querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
+      el.classList.add('active');
+    });
+  });
+</script>
+</body>
+</html>

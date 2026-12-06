@@ -1,0 +1,109 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isMember(data) {
+      return signedIn() && request.auth.uid in data.memberUids;
+    }
+
+    function canEdit(data) {
+      return isMember(data) && data.roles[request.auth.uid] in ['owner', 'editor'];
+    }
+
+    function isOwner(data) {
+      return signedIn() && data.ownerUid == request.auth.uid;
+    }
+
+    function membershipUntouched() {
+      return request.resource.data.ownerUid == resource.data.ownerUid &&
+             request.resource.data.deleted == resource.data.deleted &&
+             request.resource.data.memberUids == resource.data.memberUids &&
+             request.resource.data.roles == resource.data.roles &&
+             request.resource.data.memberProfiles == resource.data.memberProfiles;
+    }
+
+    match /users/{uid} {
+      allow read, write: if signedIn() && request.auth.uid == uid;
+
+      match /contacts/{contactId} {
+        allow read, write: if signedIn() && request.auth.uid == uid;
+      }
+    }
+
+    match /recipes/{recipeId} {
+      allow read: if isMember(resource.data);
+      allow create: if signedIn()
+        && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.memberUids == [request.auth.uid];
+      allow update: if canEdit(resource.data) && membershipUntouched();
+      allow delete: if isOwner(resource.data);
+    }
+
+    match /lists/{listId} {
+      allow read: if isMember(resource.data);
+      allow create: if signedIn()
+        && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.memberUids == [request.auth.uid];
+      allow update: if canEdit(resource.data) && membershipUntouched();
+      allow delete: if isOwner(resource.data);
+
+      match /items/{itemId} {
+        allow read: if isMember(
+          get(/databases/$(database)/documents/lists/$(listId)).data
+        );
+        allow write: if canEdit(
+          get(/databases/$(database)/documents/lists/$(listId)).data
+        );
+      }
+    }
+
+    match /baseBaskets/{basketId} {
+      allow read: if isMember(resource.data);
+      allow create: if signedIn()
+        && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.memberUids == [request.auth.uid];
+      allow update: if canEdit(resource.data) && membershipUntouched();
+      allow delete: if isOwner(resource.data);
+
+      match /items/{itemId} {
+        allow read: if isMember(
+          get(/databases/$(database)/documents/baseBaskets/$(basketId)).data
+        );
+        allow write: if canEdit(
+          get(/databases/$(database)/documents/baseBaskets/$(basketId)).data
+        );
+      }
+    }
+
+    match /plans/{planId} {
+      allow read: if isMember(resource.data);
+      allow create: if signedIn()
+        && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.memberUids == [request.auth.uid];
+      allow update: if canEdit(resource.data) && membershipUntouched();
+      allow delete: if isOwner(resource.data);
+
+      match /entries/{entryId} {
+        allow read: if isMember(
+          get(/databases/$(database)/documents/plans/$(planId)).data
+        );
+        allow write: if canEdit(
+          get(/databases/$(database)/documents/plans/$(planId)).data
+        );
+      }
+    }
+
+    match /invites/{inviteId} {
+      allow read: if signedIn() && (
+        resource.data.toUid == request.auth.uid ||
+        resource.data.toEmailLower == request.auth.token.email
+      );
+      // Состав участников и приглашения меняет только Cloud Function.
+      allow write: if false;
+    }
+  }
+}

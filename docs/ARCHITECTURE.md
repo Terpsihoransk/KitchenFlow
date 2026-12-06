@@ -1,0 +1,765 @@
+# KitchenFlow — архитектура v0.1
+
+**Статус:** черновик для обсуждения · декабрь 2026
+**Связанные документы:** [`PRODUCT.md`](PRODUCT.md), [`SCREENS.md`](SCREENS.md), [`DESIGN.md`](DESIGN.md), [`mockup.html`](mockup.html)
+
+---
+
+## 1. Что строим
+
+Android-приложение для планирования покупок на одну-две недели. Пользователь ведёт рецепты и постоянную базовую корзину, выбирает рецепты на период, приложение собирает список покупок, объединяет одинаковые продукты и показывает, откуда каждый продукт взялся.
+
+Что входит в продукт:
+
+- рецепты: ингредиенты с количествами, текст приготовления, заметки со ссылками и видео;
+- базовая корзина: повторяющиеся покупки вне рецептов;
+- план на неделю или две;
+- список покупок: количества, единицы, чекпоинты, удаление, ручное добавление;
+- теги-источники у каждого продукта: рецепт, базовая корзина, ручное добавление;
+- вход через Google, синхронизация между устройствами;
+- доступ к спискам и рецептам для семьи и друзей по email.
+
+Чего в v1 нет: доставки, цен и бюджета, привязки к магазинам, публичных рецептов, рекомендаций, импорта с сайтов, iOS и веба.
+
+---
+
+## 2. Главное ограничение: почему Google Drive из JavaTrener не подходит для шеринга
+
+В JavaTrener синхронизация устроена как один JSON-файл в `appDataFolder` Google Drive. Для одного пользователя на двух-трёх устройствах этого достаточно. Для KitchenFlow — нет.
+
+| Проблема | Что происходит |
+|---|---|
+| `appDataFolder` приватна | Файл видит только приложение и только в аккаунте владельца. Поделиться им по email нельзя. |
+| Обычный файл Drive | Второй пользователь должен вручную открыть файл через Google Picker, чтобы приложение получило доступ. Это лишний шаг в каждом приглашении. |
+| Нет realtime | Drive не присылает push-события об изменении файла. Список в магазине придётся опрашивать. |
+| Слияние целого файла | Два человека одновременно отмечают разные продукты — при LWW на уровне файла один набор изменений теряется. |
+| Владение | Файл лежит в квоте владельца. Удалил аккаунт — данные пропали у всей семьи. |
+
+Вывод: **данные, которыми делятся, должны жить в общем хранилище с правами на уровне документа, а не файла.** Google Drive остаётся вариантом для личного бэкапа, но не для совместного списка.
+
+### Варианты хранилища
+
+| Вариант | Шеринг по email | Realtime | Офлайн | Свой сервер | Оценка |
+|---|---|---|---|---|---|
+| **Firebase: Auth + Firestore** | Да, ACL на документе | Да, snapshot listeners | Да, persistent cache | Не нужен | **Рекомендую для v1** |
+| Supabase: Postgres + RLS | Да | Да, Realtime | Нет готового кэша, нужен Room | Не нужен или self-hosted | Хорош, но больше кода синхронизации |
+| Свой Spring Boot + Postgres | Да | Да, SSE/WebSocket | Нужен Room + sync engine | Нужен | Полный контроль, но 2–3× работы |
+| Google Drive, обычные файлы | Через Picker и ссылки | Нет | Да | Не нужен | Годится для «отправить копию», не для совместного чек-листа |
+
+Дальше описан вариант на Firebase. Слой репозиториев спрятан за интерфейсами: если позже понадобится свой бэкенд, меняется `RemoteDataSource`, экраны и доменные модели остаются.
+
+Отдельно про владение данными: в JavaTrener файл лежит в Google Drive пользователя, в Firestore — в проекте KitchenFlow. Аккаунт всё ещё Google, но физически данные хранит приложение. Для семейного списка это нормально; если требование «данные только в моём Google-аккаунте», нужен другой вариант — обычный Drive с ограничениями из таблицы выше или свой сервер.
+
+---
+
+## 3. Архитектура
+
+```
+┌──────────────────────────────────────────────────────┐
+│ Compose UI: экраны, компоненты, навигация            │
+│ StateFlow<UiState> ← ViewModel                       │
+└───────────────────────┬──────────────────────────────┘
+                        │ use case / suspend / Flow
+┌───────────────────────▼──────────────────────────────┐
+│ Repository: Recipe, List, Plan, Basket, Sharing,     │
+│ Auth, Profile                                        │
+└───────────┬───────────────────────────┬──────────────┘
+            │                           │
+┌───────────▼──────────────┐  ┌─────────▼─────────────┐
+│ Firestore                │  │ Firebase Auth         │
+│ persistent cache         │  │ Google / anonymous    │
+│ snapshot listeners       │  │                       │
+└───────────┬──────────────┘  └───────────────────────┘
+            │
+┌───────────▼──────────────────────────────────────────┐
+│ Cloud Functions: приглашения, членство, удаление     │
+│ аккаунта, письма. Storage: фото рецептов.            │
+└──────────────────────────────────────────────────────┘
+```
+
+### Ключевые решения
+
+| # | Решение | Почему |
+|---|---|---|
+| 1 | **Local-first через Firestore persistent cache, без Room в v1** | Firestore уже хранит кэш, очередь офлайн-записей и отдаёт данные слушателям. Room добавил бы второй источник истины и двусторонний sync — главный источник багов. |
+| 2 | **Каждый пункт списка — отдельный документ** | Два человека отмечают разные продукты — конфликтов нет. Правка одного пункта не перезаписывает весь список. |
+| 3 | **Источники продукта хранятся снапшотом в пункте** | Тег «Борщ» остаётся, даже если рецепт переименовали, удалили или закрыли доступ. Список не ломается. |
+| 4 | **Членство меняет только Cloud Function** | Клиент не может дописать себя в `memberUids`. Правила Firestore запрещают менять состав участников и роли. |
+| 5 | **Доменные модели отдельно от DTO Firestore** | Firestore-модели зависят от SDK и reflection; домен — чистый Kotlin, его тестируем без эмулятора. |
+| 6 | **Один Gradle-модуль на старте, package-by-feature** | Для соло-разработки multi-module замедляет старт. Разделение на `:core:*` и `:feature:*` — когда сборка станет мешать. |
+| 7 | **Русский язык первый, строки в `strings.xml`, plurals** | «1 продукт / 2 продукта / 5 продуктов», «шт / г / кг» — через ресурсы, не склейку. |
+| 8 | **Даты плана — строки `yyyy-MM-dd`** | Не прыгают при смене часового пояса. Время событий — `Instant` в домене, `Timestamp` в Firestore. |
+
+### UI-слой
+
+Каждый экран — MVVM: `ViewModel` держит `StateFlow<UiState>`, Compose собирает его через `collectAsStateWithLifecycle`. Действия пользователя — методы ViewModel, одноразовые события (навигация, снекбар) — `Channel<UiEffect>`. ViewModel не знает про Android `Context` и Firestore: только доменные типы и репозитории. `UiState` — immutable data class или sealed interface с состояниями `Loading / Content / Empty / Error`.
+
+---
+
+## 4. Технологии и библиотеки
+
+Версии ниже — проверенная база из JavaTrener. На старте проекта их нужно сверить с актуальными и зафиксировать в `libs.versions.toml`.
+
+| Слой | Выбор | Артефакт / версия |
+|---|---|---|
+| Язык | Kotlin | 2.3.x |
+| Сборка | AGP, KSP, version catalog | AGP 9.2.0, KSP 2.3.2 |
+| UI | Jetpack Compose, Material 3 | `androidx.compose:compose-bom:2026.04.01`, `material3`, `material-icons-extended` |
+| Навигация | Navigation Compose | `androidx.navigation:navigation-compose:2.9.8` |
+| Lifecycle | ViewModel, collectAsStateWithLifecycle | `lifecycle-viewmodel-compose:2.10.0`, `lifecycle-runtime-compose:2.10.0` |
+| DI | Hilt | `hilt-android`, `hilt-compiler` (KSP), `hilt-navigation-compose` |
+| Асинхронность | Coroutines + Flow | `kotlinx-coroutines-android`, `kotlinx-coroutines-play-services` |
+| Вход | Credential Manager + Google ID | `androidx.credentials:1.6.0`, `credentials-play-services-auth`, `googleid:1.1.0` |
+| Аккаунт | Firebase Auth | `firebase-auth` (BoM) |
+| Данные | Cloud Firestore, persistent cache | `firebase-firestore` (BoM) |
+| Функции | Cloud Functions for Firebase | TypeScript, `firebase-functions`, `firebase-admin` |
+| Фото | Firebase Storage + Coil 3 | `firebase-storage`, `io.coil-kt.coil3:coil-compose` |
+| Настройки | DataStore Preferences | `androidx.datastore:datastore-preferences:1.2.1` |
+| Даты | kotlinx-datetime | `org.jetbrains.kotlinx:kotlinx-datetime` |
+| JSON | kotlinx.serialization | `kotlinx-serialization-json` |
+| Фон | WorkManager | `androidx.work:work-runtime-ktx` — только для загрузки фото и экспорта |
+| Splash | Core SplashScreen | `androidx.core:core-splashscreen` |
+| Тесты | JUnit4, Truth, Turbine, MockK, Robolectric, Compose UI Test, Firebase Emulator | — |
+| Качество | detekt, ktlint, Android Lint | — |
+| Сборка | R8, signing config, baseline profile | — |
+
+**minSdk 26**, **compileSdk/targetSdk 36–37** — как в JavaTrener; на старте проверить, что Firebase и AGP поддерживают выбранный target.
+
+### Что не тянем в v1
+
+- Room и собственный sync engine — только если уходим с Firebase.
+- Markdown-рендерер — текст рецепта хранится шагами, без разметки.
+- Paging 3 — рецептов и пунктов списка мало, обычные Flow-списки.
+- Полнотекстовый поиск на сервере — поиск по загруженным рецептам в памяти.
+- FCM — приглашение появляется при открытии приложения; push добавим позже.
+- Аналитика и Crashlytics — по желанию, не в MVP.
+
+---
+
+## 5. Модель данных
+
+### Общие поля для всего, чем можно поделиться
+
+```kotlin
+data class Shareable(
+    val ownerUid: String,
+    val memberUids: List<String>,          // владелец + принявшие приглашение
+    val roles: Map<String, Role>,          // uid -> owner / editor / viewer
+    val memberProfiles: Map<String, MemberSummary>, // имя и аватар без чтения users
+    val createdAt: Instant,
+    val updatedAt: Instant,
+    val deleted: Boolean = false,
+)
+```
+
+В доменных моделях время — `java.time.Instant`, в Firestore DTO — `com.google.firebase.Timestamp` с `@ServerTimestamp` для `updatedAt`. Маппинг живёт в `core/data/mappers`, домен про Firebase не знает.
+
+`memberUids` нужен для запроса «всё, где я участник»:
+
+```kotlin
+collection("recipes")
+    .whereArrayContains("memberUids", uid)
+    .whereEqualTo("deleted", false)
+    .orderBy("updatedAt", Query.Direction.DESCENDING)
+```
+
+`roles` и `memberProfiles` — для прав и аватарок в шапке списка. В Firestore роли лежат строками `owner / editor / viewer`, не именами Kotlin-enum. Клиент их не меняет: состав участников обновляет Cloud Function.
+
+В каждом документе, который можно расшарить, лежат общие поля из `Shareable`, включая `memberProfiles`. В сниппетах ниже часть служебных полей опущена, чтобы не повторять их шесть раз.
+
+### Коллекции Firestore
+
+| Коллекция | Документ | Назначение |
+|---|---|---|
+| `users/{uid}` | профиль | `emailLower`, `displayName`, `photoUrl`, `createdAt` |
+| `users/{uid}/contacts/{contactUid}` | контакт | имя, email, аватар; доступ к сущностям не даёт |
+| `invites/{inviteId}` | приглашение | сущность, email, роль, код, статус |
+| `recipes/{recipeId}` | рецепт | ингредиенты, шаги, заметки, теги, группа блюда |
+| `lists/{listId}` | список покупок | период, статус, участники |
+| `lists/{listId}/items/{itemId}` | пункт списка | количество, чекпоинт, источники |
+| `baseBaskets/{basketId}` | базовая корзина | участники, название |
+| `baseBaskets/{basketId}/items/{itemId}` | продукт базы | количество по умолчанию, категория, частота |
+| `plans/{planId}` | план | даты, участники |
+| `plans/{planId}/entries/{entryId}` | приём пищи | дата, слот, рецепт, порции |
+
+Композитные индексы: `memberUids` (array-contains) + `deleted` + `updatedAt` для рецептов и списков; `category` + `sortOrder` для пунктов; `date` + `slot` для плана; `toEmailLower` + `status` для приглашений. Их удобно держать в `firestore.indexes.json` и деплоить вместе с правилами.
+
+### Рецепт
+
+```kotlin
+data class Recipe(
+    val id: String,
+    val ownerUid: String,
+    val memberUids: List<String>,
+    val roles: Map<String, Role>,
+    val title: String,
+    val description: String,
+    val dishGroup: DishGroup,          // SOUP / SALAD / STARTER / MAIN / BAKERY / DESSERT / DRINK / OTHER
+    val servings: Int,                 // на сколько порций рассчитан рецепт
+    val prepMinutes: Int?,
+    val cookMinutes: Int?,
+    val ingredients: List<Ingredient>,
+    val steps: List<RecipeStep>,
+    val notes: List<RecipeNote>,
+    val tags: List<String>,
+    val photoUrl: String?,
+    val sourceUrl: String?,            // откуда пришёл рецепт, если импортировали
+    val createdAt: Instant,
+    val updatedAt: Instant,
+    val deleted: Boolean,
+)
+
+data class Ingredient(
+    val id: String,
+    val name: String,
+    val normalizedName: String,
+    val qty: Double?,
+    val qtyMax: Double? = null,        // «2–3 шт»
+    val unit: Unit,
+    val note: String? = null,          // «мелко нарезать», «по желанию»
+    val group: String? = null,         // «Соус», «Тесто»
+    val optional: Boolean = false,
+)
+
+data class RecipeStep(val id: String, val order: Int, val text: String)
+
+data class RecipeNote(
+    val id: String,
+    val type: NoteType,                // LINK / VIDEO / TEXT
+    val title: String,
+    val url: String? = null,
+    val text: String? = null,
+    val order: Int,
+)
+
+enum class DishGroup { SOUP, SALAD, STARTER, MAIN, BAKERY, DESSERT, DRINK, OTHER }
+```
+
+### Группа блюда и иконка
+
+`dishGroup` хранится строкой, как и `Role`. При чтении неизвестный код или отсутствующее поле превращаются в `OTHER`; отдельной миграции для старых документов нет. Новый рецепт без группы не сохраняется, поэтому `OTHER` — это осознанный выбор «Другое», а не пустое значение.
+
+Группа не участвует в агрегации списка и не влияет на количества. Она нужна для отображения и фильтра:
+
+- `DishIcons.kt` в `core/designsystem`: `DishGroup -> drawable`, один маппинг на всё приложение. Ветвлений по названию рецепта и загрузки картинок из сети нет.
+- Ассеты — `res/drawable/dish_group_soup.xml` и остальные семь, векторные, лежат в APK. Офлайн-режим на них не влияет.
+- Карточка рецепта, шапка рецепта и строка плана берут иконку из группы. В `PlanEntry` группа не дублируется: строка плана читает её из рецепта, а если рецепт недоступен — показывает `OTHER`.
+- Фильтр по группе в v1 работает по загруженным рецептам, как и поиск. Отдельный индекс не нужен. Если фильтр станет серверным, понадобится композитный `dishGroup` + `deleted` + `updatedAt`.
+- Тест маппинга проверяет, что каждому значению `DishGroup` соответствует свой drawable, а неизвестный код даёт `OTHER`.
+
+### Список и пункт
+
+```kotlin
+data class ShoppingList(
+    val id: String,
+    val ownerUid: String,
+    val memberUids: List<String>,
+    val roles: Map<String, Role>,
+    val title: String,
+    val periodStart: String,           // "2026-12-08"
+    val periodEnd: String,             // "2026-12-14"
+    val status: ListStatus,            // ACTIVE / ARCHIVED
+    val planId: String?,
+    val createdAt: Instant,
+    val updatedAt: Instant,
+    val deleted: Boolean,
+)
+
+data class ShoppingItem(
+    val id: String,
+    val name: String,
+    val normalizedName: String,
+    val qty: Double?,
+    val qtyMax: Double? = null,
+    val unit: Unit,
+    val checked: Boolean = false,
+    val checkedBy: String? = null,
+    val checkedAt: Instant? = null,
+    val note: String? = null,
+    val category: Category,
+    val sources: List<ItemSource>,
+    val removedByUser: Boolean = false,
+    val sortOrder: Int = 0,
+    val updatedAt: Instant,
+    val updatedBy: String,
+    val deleted: Boolean = false,
+)
+
+data class ItemSource(
+    val type: SourceType,              // RECIPE / BASE / MANUAL
+    val id: String,                    // recipeId или basketItemId
+    val title: String,                 // снапшот названия
+    val qty: Double?,                  // вклад источника
+    val unit: Unit,
+    val colorIndex: Int,               // 0..5, фиксируется при создании
+)
+```
+
+### Базовая корзина и план
+
+```kotlin
+data class BaseBasket(
+    val id: String,
+    val ownerUid: String,
+    val memberUids: List<String>,
+    val roles: Map<String, Role>,
+    val title: String,
+    val createdAt: Instant,
+    val updatedAt: Instant,
+    val deleted: Boolean,
+)
+
+data class BaseItem(
+    val id: String,
+    val name: String,
+    val normalizedName: String,
+    val qty: Double?,
+    val unit: Unit,
+    val category: Category,
+    val includeByDefault: Boolean = true,
+    val frequency: Frequency = Frequency.WEEKLY, // WEEKLY / BIWEEKLY / MONTHLY
+    val note: String? = null,
+    val sortOrder: Int = 0,
+    val updatedAt: Instant,
+    val deleted: Boolean = false,
+)
+
+data class Plan(
+    val id: String,
+    val ownerUid: String,
+    val title: String,
+    val startDate: String,             // "2026-12-08"
+    val endDate: String,               // "2026-12-21"
+    val createdAt: Instant,
+    val updatedAt: Instant,
+    val deleted: Boolean,
+)
+
+data class PlanEntry(
+    val id: String,
+    val date: String,                  // "2026-12-08"
+    val slot: MealSlot,                // BREAKFAST / LUNCH / DINNER / SNACK
+    val recipeId: String,
+    val recipeTitle: String,           // снапшот для удалённых/закрытых рецептов
+    val servings: Int,
+    val note: String? = null,
+    val sortOrder: Int = 0,
+    val updatedAt: Instant,
+)
+```
+
+В v1 генерация списка смотрит только на `includeByDefault`. Поле `frequency` — задел: логика «месячное уже куплено, не добавляем» появится, если подтвердить частоты. План в v1 личный; поля `ownerUid`/`memberUids` есть, чтобы позже включить совместное планирование без миграции.
+
+### Приглашение
+
+```kotlin
+data class Invite(
+    val id: String,
+    val entityType: EntityType,        // LIST / RECIPE / BASE / PLAN
+    val entityId: String,
+    val entityTitle: String,
+    val fromUid: String,
+    val fromName: String,
+    val toEmailLower: String,
+    val toUid: String?,                // null, пока человек не зарегистрирован
+    val role: Role,                    // editor / viewer
+    val status: InviteStatus,          // PENDING / ACCEPTED / DECLINED / REVOKED
+    val code: String,                  // 128 бит, для ссылки
+    val createdAt: Instant,
+    val expiresAt: Instant,
+)
+```
+
+---
+
+## 6. Сборка списка покупок
+
+### Правила единиц
+
+```kotlin
+enum class UnitGroup { MASS, VOLUME, COUNT, SPOON, TO_TASTE }
+
+enum class Unit(val group: UnitGroup, val toBase: Double = 1.0) {
+    GRAM(MASS, 1.0),
+    KILOGRAM(MASS, 1000.0),
+    MILLILITER(VOLUME, 1.0),
+    LITER(VOLUME, 1000.0),
+    PIECE(COUNT),
+    PACK(COUNT),
+    CAN(COUNT),
+    BUNCH(COUNT),
+    CLOVE(COUNT),
+    SLICE(COUNT),
+    TABLESPOON(SPOON),
+    TEASPOON(SPOON),
+    PINCH(SPOON),
+    TO_TASTE(TO_TASTE),
+}
+```
+
+| Группа | Единицы | Как объединяем |
+|---|---|---|
+| Масса | г, кг | Всё в граммы, на выводе кг при ≥ 1000 г |
+| Объём | мл, л | Всё в миллилитры, на выводе л при ≥ 1000 мл |
+| Штучное | шт, упак, банка, пучок, зубчик, ломтик | Только при одинаковой единице |
+| Ложки | ст. л., ч. л. | Не переводим в мл: плотность продукта разная |
+| Без количества | по вкусу, щепотка | Одна строка «по вкусу», без суммы |
+
+Масса и объём не смешиваются: 300 г лука и 2 шт лука — две строки. Приложение показывает подсказку «Разные единицы» и даёт объединить вручную. Придумывать плотность и пересчитывать «стакан муки в граммы» не будем.
+
+### Нормализация названий
+
+1. Нижний регистр, `ё → е`, обрезка пробелов.
+2. Удаление пунктуации и скобок.
+3. Приведение простых форм: «помидоры» / «помидор» → «помидор».
+4. Словарь синонимов на старте: «пармезан» / «сыр пармезан», «гуанчале» / «панчетта» не склеиваем автоматически — это разные продукты.
+
+Автоматическая нормализация ошибается. В интерфейсе есть «Объединить с…» и «Это другой продукт»: решение остаётся за пользователем.
+
+### Алгоритм
+
+```kotlin
+fun buildDraft(
+    plan: Plan,
+    entries: List<PlanEntry>,
+    recipes: Map<String, Recipe>,
+    baseItems: List<BaseItem>,
+    existing: List<ShoppingItem>,
+): ListDraft {
+    val groups = linkedMapOf<DraftKey, MutableContribution>()
+
+    entries.forEach { entry ->
+        val recipe = recipes[entry.recipeId] ?: return@forEach
+        val factor = entry.servings.toDouble() / recipe.servings
+        recipe.ingredients.forEach { ingredient ->
+            groups.add(ingredient, factor, SourceType.RECIPE, recipe)
+        }
+    }
+
+    baseItems.filter { it.includeByDefault }.forEach { item ->
+        groups.add(item, 1.0, SourceType.BASE, item)
+    }
+
+    existing.filter { it.sources.any { s -> s.type == SourceType.MANUAL } }
+        .forEach { groups.addManual(it) }
+
+    return groups.map { it.toDraftItem() }
+}
+```
+
+Что происходит дальше:
+
+1. **Ключ группы** — `normalizedName + baseUnit`. Для штучных — точная единица.
+2. **Количество** — сумма `qty * factor`. Для «2–3 шт» храним диапазон, на выводе «2–3 шт».
+3. **Источники** — объединяем в `sources`; у каждого свой вклад и цвет.
+4. **Слияние с текущим списком**:
+   - продукт уже есть → обновляем количество и источники, галочку `checked` сохраняем;
+   - продукт добавили вручную → оставляем, даже если его нет в плане;
+   - продукт удалили вручную (`removedByUser = true`) → не возвращаем без явного «Вернуть удалённые»;
+   - продукт был в списке, но пропал из плана → не удаляем молча, показываем в предпросмотре «Убрать 2».
+5. **Запись** — batch/chunk по 500 операций. Для существующих пунктов — частичный `update()` только полей `qty`, `sources`, `updatedAt`, чтобы не затереть `checked` и заметки.
+
+### Предпросмотр
+
+Перед записью показываем bottom sheet:
+
+- «5 рецептов, 9 продуктов из базовой корзины»;
+- «3 продукта уже в списке — обновим количество»;
+- чекбоксы «Учесть базовую корзину», «Сохранить отметки „куплено“»;
+- итог «Получится 28 продуктов»;
+- кнопка «Собрать 28 продуктов».
+
+Молчаливая перезапись списка в магазине — худшее, что может сделать приложение. Поэтому предпросмотр обязателен.
+
+### Теги-источники
+
+- `RECIPE` — название рецепта, пастельный цвет по `colorIndex`.
+- `BASE` — «База», фиксированный шалфейный цвет.
+- `MANUAL` — «Вручную», нейтральный серый.
+- Если продукт в трёх рецептах, показываем три тега, лишние — «+2» с раскрытием.
+- Тап по тегу открывает рецепт. Если доступа уже нет — снапшот названия остаётся, переход показывает «Рецепт больше не доступен».
+
+---
+
+## 7. Совместный доступ
+
+### Роли
+
+| Действие | Владелец | Редактор | Читатель |
+|---|---:|---:|---:|
+| Смотреть список/рецепт | Да | Да | Да |
+| Отмечать купленное, менять количества | Да | Да | Нет |
+| Добавлять/удалять пункты | Да | Да | Нет |
+| Редактировать рецепт | Да | Да | Нет |
+| Приглашать и удалять участников | Да | Нет | Нет |
+| Удалить сущность | Да | Нет | Нет |
+| Передать владение | Да | Нет | Нет |
+
+### Флоу приглашения
+
+1. Владелец открывает «Поделиться», выбирает контакт или вводит email, роль.
+2. Клиент вызывает callable-функцию `createInvite`.
+3. Функция проверяет, что вызывающий — владелец, ищет пользователя по email через Admin SDK, создаёт `invites/{id}` с кодом и сроком 14 дней.
+4. Приглашение появляется у получателя в приложении: запрос по `toUid` или `toEmailLower`. Дополнительно можно отправить письмо и push, но для MVP хватает in-app списка и ссылки.
+5. Получатель нажимает «Принять». Функция `acceptInvite` в транзакции:
+   - проверяет email/uid и статус;
+   - добавляет uid в `memberUids`, роль в `roles`, профиль в `memberProfiles`;
+   - ставит `status = ACCEPTED`;
+   - добавляет обе стороны в контакты;
+   - пишет уведомление владельцу.
+6. Владелец видит нового участника через snapshot listener.
+
+### Почему членство меняет функция, а не клиент
+
+Правила Firestore не умеют надёжно отличать «владелец добавил участника» от «редактор дописал себя». Проще запретить клиентам менять `memberUids` и `roles` вообще, а все операции с составом участников проводить через Admin SDK. Это стоит один вызов функции на приглашение — немного.
+
+### Ссылка-приглашение
+
+`https://kitchenflow.app/i/{code}` + App Links. Если приложение не установлено — веб-страница с текстом «Откройте ссылку на телефоне» и кнопкой в Google Play. Для отладки — `kitchenflow://invite/{code}`.
+
+### Если приглашённого нет в Firebase Auth
+
+`toUid = null`, приглашение лежит по email. При первом входе человека с этим email функция `onUserCreate` находит pending-приглашения, проставляет `toUid`, и они появляются в списке. Письмо можно не отправлять: владелец копирует ссылку и отправляет в мессенджере.
+
+### Удаление участника и выход
+
+- Владелец может убрать редактора или читателя. Удалённый теряет доступ сразу; его снапшоты в старых списках остаются.
+- Участник может выйти сам.
+- Владелец не может выйти, не передав владение: иначе список останется без администратора.
+- При удалении аккаунта функция `deleteAccount` удаляет личные сущности. Общие — передаёт самому старому участнику или удаляет после предупреждения.
+
+---
+
+## 8. Правила безопасности Firestore
+
+Принципы:
+
+- deny by default;
+- читать может только участник (`uid in memberUids`);
+- писать — владелец или редактор;
+- `memberUids`, `roles`, `memberProfiles` клиент не меняет;
+- пункты списка проверяют родительский документ через `get()`;
+- приглашения читает только адресат;
+- поля валидируются по типу и длине.
+
+Скелет правил:
+
+```javascript
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function isMember(data) {
+      return signedIn() && request.auth.uid in data.memberUids;
+    }
+    function canEdit(data) {
+      return isMember(data) &&
+        data.roles[request.auth.uid] in ['owner', 'editor'];
+    }
+    function isOwner(data) {
+      return signedIn() && data.ownerUid == request.auth.uid;
+    }
+    function membershipUntouched() {
+      return request.resource.data.ownerUid == resource.data.ownerUid &&
+             request.resource.data.deleted == resource.data.deleted &&
+             request.resource.data.memberUids == resource.data.memberUids &&
+             request.resource.data.roles == resource.data.roles &&
+             request.resource.data.memberProfiles == resource.data.memberProfiles;
+    }
+
+    match /users/{uid} {
+      allow read: if signedIn() && request.auth.uid == uid;
+      allow write: if signedIn() && request.auth.uid == uid;
+      match /contacts/{contactId} {
+        allow read, write: if signedIn() && request.auth.uid == uid;
+      }
+    }
+
+    match /recipes/{recipeId} {
+      allow read: if isMember(resource.data);
+      allow create: if signedIn()
+        && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.memberUids == [request.auth.uid];
+      allow update: if canEdit(resource.data) && membershipUntouched();
+      allow delete: if isOwner(resource.data);
+    }
+
+    match /lists/{listId} {
+      allow read: if isMember(resource.data);
+      allow create: if signedIn()
+        && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.memberUids == [request.auth.uid];
+      allow update: if canEdit(resource.data) && membershipUntouched();
+      allow delete: if isOwner(resource.data);
+
+      match /items/{itemId} {
+        allow read: if isMember(
+          get(/databases/$(database)/documents/lists/$(listId)).data
+        );
+        allow write: if canEdit(
+          get(/databases/$(database)/documents/lists/$(listId)).data
+        );
+      }
+    }
+
+    match /invites/{inviteId} {
+      allow read: if signedIn() && (
+        resource.data.toUid == request.auth.uid ||
+        resource.data.toEmailLower == request.auth.token.email
+      );
+      allow write: if false; // только Cloud Functions
+    }
+  }
+}
+```
+
+`baseBaskets` и `plans` получают такие же правила; вложенные `items` и `entries` проверяют родителя через `get()`. `get()` в правилах стоит дополнительное чтение. Для пунктов списка это приемлемо: список открыт, пунктов десятки. Если начнёт бить по квоте — денормализовать `memberUids` в пункт и проверять без `get()`.
+
+---
+
+## 9. Офлайн и синхронизация
+
+### Как работает
+
+- Firestore Android по умолчанию включает persistent cache. Включаем явно, ставим лимит 50 МБ.
+- Все чтения идут через snapshot listener. Первый кадр приходит из кэша, затем обновляется с сервера.
+- Запись сначала попадает в локальный кэш, UI обновляется сразу. Очередь уходит в сеть, когда она появится, и переживает перезапуск процесса.
+- `SnapshotMetadata.isFromCache` → тонкая полоса «Нет связи · изменения сохранятся».
+- `SnapshotMetadata.hasPendingWrites` → у пункта или в шапке «Сохраняется…».
+- Конфликты: последняя запись на сервере побеждает. Для чекпоинта показываем, кто и когда отметил. Для текста рецепта — тоже LWW, истории версий в v1 нет.
+- Частичные обновления: `update(mapOf("checked" to ..., "checkedBy" to ..., "checkedAt" to ..., "updatedAt" to ...))`. Не пишем весь документ, чтобы не затереть чужие поля.
+- Batch для сборки списка, chunk по 500.
+- Firestore sync не требует WorkManager. WorkManager — для загрузки фото в Storage и экспорта JSON.
+
+### Что кэшируется
+
+Firestore кэширует документы, которые уже читали. Сценарий «открыл план офлайн впервые» может не найти рецепты, если их никогда не открывали. Решения:
+
+- при открытии плана заранее читаем все рецепты плана (5–10 документов) и прогреваем кэш;
+- если рецепт недоступен офлайн — показываем «Рецепт не загружен, откройте план онлайн один раз»;
+- в v1.1 можно хранить снапшот ингредиентов в `PlanEntry`, но тогда изменения рецепта не подтягиваются автоматически.
+
+---
+
+## 10. Экраны и навигация
+
+Подробное поведение каждого экрана, состояния, права и переходы — в [`SCREENS.md`](SCREENS.md). Ниже — карта маршрутов.
+
+| Экран | Маршрут | Содержание |
+|---|---|---|
+| Онбординг | `onboarding` | вход Google, анонимный режим, объяснение шеринга |
+| Список покупок | `main/list` | прогресс, фильтры, группы, теги, чекпоинты, FAB |
+| Пункт списка | bottom sheet | количество, единица, заметка, источники, удалить |
+| Сборка списка | bottom sheet | предпросмотр, опции, итог |
+| Рецепты | `main/recipes` | поиск, фильтр по группам, карточки с иконкой, режим выбора |
+| Рецепт | `recipe/{id}` | группа, ингредиенты, приготовление, заметки, шеринг |
+| Редактор рецепта | `recipe/{id}/edit` | форма, ингредиенты, шаги, заметки |
+| План | `main/plan` | неделя/две, дни, слоты, сборка |
+| Базовая корзина | `main/base` | категории, включение, частота, добавление |
+| Семья | `main/family` | участники, приглашения, контакты, общие сущности |
+| Принятие приглашения | `invite/{code}` | превью сущности, принять/отклонить |
+| Настройки | `settings` | аккаунт, тема, единицы, экспорт, выход |
+
+Основной каркас — `Scaffold` с нижней навигацией на пять вкладок: **Список · Рецепты · План · База · Семья**. Вложенные экраны прячут нижнюю навигацию, кроме шторок.
+
+### Основные сценарии
+
+1. **Первый запуск.** Онбординг → Google или анонимно → пустой список → «Добавить рецепт» или «Создать список».
+2. **Недельная рутина.** Рецепты → выбрать 5 → «В план» → План → «Собрать список» → предпросмотр → купить и отметить.
+3. **Совместная покупка.** Список → «Поделиться» → email → получатель принимает → оба видят галочки и количества в реальном времени.
+4. **Базовая корзина.** Добавить хлеб, молоко, бумагу → включить в новые списки → они попадают в каждый список.
+5. **Повтор покупки.** Архив списков → «Повторить» → новый список с теми же продуктами (v1.1).
+
+---
+
+## 11. Структура проекта
+
+На старте — один модуль `:app`, пакеты по фичам. Разделение на Gradle-модули — когда сборка станет медленной.
+
+```
+app/src/main/java/ru/kitchenflow/
+├── KitchenFlowApp.kt
+├── MainActivity.kt
+├── navigation/
+│   ├── RootNav.kt
+│   └── Destinations.kt
+├── core/
+│   ├── auth/            AuthRepository, GoogleSignIn, AccountLinker
+│   ├── data/            FirestoreDataSource, DTO, mappers
+│   ├── domain/          Recipe, ShoppingList, Plan, Unit, Role
+│   ├── designsystem/    Theme, Palette, Type, Dimens, DishIcons, components
+│   ├── sync/            listeners, connectivity, pending writes
+│   └── util/            QuantityFormatter, ProductNormalizer, DateFormats
+└── feature/
+    ├── onboarding/
+    ├── shoppinglist/
+    ├── recipes/
+    ├── recipeeditor/
+    ├── plan/
+    ├── basebasket/
+    ├── sharing/
+    └── settings/
+```
+
+Для каждой фичи: `Screen.kt`, `ViewModel.kt`, `UiState.kt`, `Components.kt`. Репозитории — в `core/data`, не в фичах.
+
+---
+
+## 12. Этапы
+
+Оценка для одного разработчика, без дизайнера и без публикации в Google Play.
+
+| Этап | Результат | Дни |
+|---|---|---:|
+| 0. Каркас | Gradle, Compose, Hilt, Firebase project, эмулятор, тема, навигация | 3 |
+| 1. Вход | Google через Credential Manager, Firebase Auth, анонимный режим, экран аккаунта | 2 |
+| 2. Рецепты | CRUD, список, детали, редактор, ингредиенты, шаги, заметки, группа блюда и иконки, поиск в памяти | 8 |
+| 3. Базовая корзина | CRUD, категории, включение в списки | 2 |
+| 4. Список | создание, ручное добавление, чекпоинты, удаление, группировка, теги | 5 |
+| 5. Сборка | единицы, нормализация, агрегация, предпросмотр, batch | 6 |
+| 6. План | неделя/две, слоты, выбор рецептов, порции, связь со сборкой | 4 |
+| 7. Шеринг | контакты, приглашения, роли, accept, deep link, правила, функции | 7 |
+| 8. Офлайн и полировка | баннер, пустые состояния, ошибки, доступность, фото | 4 |
+| 9. Тесты и релиз | unit, эмулятор Firestore, два устройства, APK | 4 |
+
+Итого: **~45 рабочих дней** до личного релиза. Если делать только личный список без шеринга — минус 7–9 дней. Если добавлять импорт рецептов с сайтов — плюс 5–7 дней.
+
+### Definition of done для v1
+
+- Рецепт создаётся, редактируется, добавляется в план и в список.
+- У каждого рецепта есть группа блюда, иконка группы совпадает с ней на карточке, в рецепте и плане.
+- Список собирается из 3–5 рецептов и базы, одинаковые продукты склеиваются, количества складываются.
+- В самолётном режиме можно открыть список, отметить продукты; после сети изменения уходят.
+- Два человека видят один список; галочка, поставленная одним, появляется у другого.
+- Приглашение по email принимается, роли работают, чужой список не виден.
+- Тесты агрегации и правил доступа зелёные.
+
+---
+
+## 13. Риски
+
+| Риск | Что делаем |
+|---|---|
+| Firestore vendor lock-in | Репозитории за интерфейсами, экспорт JSON, домен без Firebase |
+| Firebase недоступен в регионе | Вариант своего Spring Boot + Postgres; домен и UI не меняются |
+| Ошибки в правилах доступа | Emulator Suite, тесты на каждую роль, deny by default |
+| Стоимость Firestore | Семейный масштаб — десятки тысяч чтений в месяц, бесплатного тарифа хватает; слушатели только на открытых экранах |
+| Конфликты офлайн | Документ на пункт, частичные обновления, LWW, показываем автора изменения |
+| Единицы и названия продуктов | Строгие правила, ручное объединение, подсказки, никакой магии с плотностью |
+| Ввод рецептов скучен | Дублирование, автодополнение ингредиентов, импорт по ссылке в v1.1 |
+| Приглашения не доходят | In-app список + копируемая ссылка; email и push — опция |
+| Удаление владельца | Передача владения или удаление общих данных с предупреждением |
+| Google Play и OAuth | Firebase Auth + Google — стандартный сценарий; политика конфиденциальности и Data Safety при публикации |
+
+---
+
+## 14. Открытые вопросы
+
+1. **Шеринг — совместное редактирование или отправка копии?** Если нужен live-чек-лист в магазине, Firebase/Firestore. Если «отправить список маме, пусть посмотрит» — можно дешевле, но Drive всё равно неудобен.
+2. **Бэкенд:** Firebase или свой Spring Boot + Postgres? От этого зависит оценка и хостинг.
+3. **Публикация в Google Play** или личная установка? Влияет на OAuth, политику, подпись и Data Safety.
+4. **Импорт рецептов по ссылке** — в v1 или позже? Это сильно меняет объём редактора.
+5. **Базовая корзина:** простой переключатель «добавлять всегда» или частота (неделя/две/месяц)? Частота добавляет логику «месячное уже куплено».
+6. **Цены и бюджет** — нужны? Если да, появляется ещё одна сущность и ручной ввод в магазине.
+7. **Тёмная тема** — нужна сразу или светлой достаточно?
+8. **Язык** — только русский или сразу английский?

@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">KitchenFlow</string>
+
+    <string name="onboarding_kicker">Покупки без рутины</string>
+    <string name="onboarding_title">Рецепты, план и список покупок в одном месте</string>
+    <string name="onboarding_subtitle">Выберите блюда на неделю. Продукты из рецептов сложатся в один список, а семья увидит те же галочки.</string>
+    <string name="onboarding_benefit_recipes">Свои рецепты, ингредиенты и заметки</string>
+    <string name="onboarding_benefit_list">Список сам собирается из плана и базы</string>
+    <string name="onboarding_benefit_family">Общий доступ для семьи по email</string>
+    <string name="onboarding_google">Войти с Google</string>
+    <string name="onboarding_anonymous">Продолжить без аккаунта</string>
+    <string name="onboarding_demo">Открыть демо-режим</string>
+    <string name="onboarding_note">Аккаунт нужен для синхронизации и совместных списков. Без него данные останутся на устройстве.</string>
+    <string name="onboarding_loading">Входим…</string>
+    <string name="onboarding_setup_title">Firebase ещё не настроен</string>
+    <string name="onboarding_setup_message">Добавьте google-services.json и Web Client ID, чтобы включить вход. Пока можно открыть демо-режим и посмотреть каркас.</string>
+
+    <string name="tab_list">Список</string>
+    <string name="tab_recipes">Рецепты</string>
+    <string name="tab_plan">План</string>
+    <string name="tab_base">База</string>
+    <string name="tab_family">Семья</string>
+
+    <string name="list_title">Покупки</string>
+    <string name="list_empty_title">Список пуст</string>
+    <string name="list_empty_message">Соберите список из плана или добавьте продукт</string>
+    <string name="list_from_plan">Из плана</string>
+    <string name="list_add_product">Добавить продукт</string>
+    <string name="recipes_title">Рецепты</string>
+    <string name="plan_title">План</string>
+    <string name="base_title">Базовая корзина</string>
+    <string name="family_title">Семья и друзья</string>
+    <string name="family_demo">Демо-режим</string>
+    <string name="family_signed_in">Вы вошли как</string>
+    <string name="family_sign_out">Выйти</string>
+    <string name="family_placeholder">Здесь появятся участники, роли и приглашения по email.</string>
+    <string name="recipes_placeholder">Скоро здесь будут ваши рецепты: ингредиенты, шаги и заметки.</string>
+    <string name="plan_placeholder">Скоро здесь будет неделя: завтрак, обед и ужин из выбранных рецептов.</string>
+    <string name="base_placeholder">Скоро здесь будут постоянные покупки: хлеб, молоко, бумага и фрукты.</string>
+    <string name="offline_banner">Нет связи · изменения сохранятся</string>
+
+    <string name="action_back">Назад</string>
+    <string name="action_share">Поделиться</string>
+    <string name="action_add">Добавить</string>
+</resources>
