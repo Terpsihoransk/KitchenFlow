@@ -4,6 +4,14 @@ import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import ru.kitchenflow.R
 
+object Routes {
+    const val RECIPE_DETAIL = "recipe/{recipeId}"
+    const val RECIPE_EDITOR = "recipe/{recipeId}/edit"
+
+    fun recipeDetail(recipeId: String) = "recipe/$recipeId"
+    fun recipeEditor(recipeId: String) = "recipe/$recipeId/edit"
+}
+
 enum class TopDestination(
     val route: String,
     @StringRes val label: Int,

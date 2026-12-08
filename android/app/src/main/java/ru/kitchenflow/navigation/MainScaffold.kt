@@ -23,10 +23,12 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
 import kotlinx.coroutines.launch
 import ru.kitchenflow.core.auth.Account
 import ru.kitchenflow.core.designsystem.KfOfflineBanner
@@ -35,6 +37,9 @@ import ru.kitchenflow.feature.base.BaseScreen
 import ru.kitchenflow.feature.family.FamilyScreen
 import ru.kitchenflow.feature.list.ListScreen
 import ru.kitchenflow.feature.plan.PlanScreen
+import ru.kitchenflow.feature.recipes.RecipeDetailScreen
+import ru.kitchenflow.feature.recipes.RecipeEditorScreen
+import ru.kitchenflow.feature.recipes.RecipeEditorViewModel
 import ru.kitchenflow.feature.recipes.RecipesScreen
 
 @Composable
@@ -49,6 +54,8 @@ fun MainScaffold(
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
+    val showBottomBar = currentRoute == null ||
+        TopDestination.entries.any { it.route == currentRoute }
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val onSoon: (String) -> Unit = { message ->
@@ -59,44 +66,46 @@ fun MainScaffold(
         containerColor = palette.background,
         snackbarHost = { SnackbarHost(snackbarHostState) },
         bottomBar = {
-            NavigationBar(
-                containerColor = palette.surface,
-                tonalElevation = 0.dp,
-            ) {
-                TopDestination.entries.forEach { destination ->
-                    val selected = currentRoute == destination.route
-                    NavigationBarItem(
-                        selected = selected,
-                        onClick = {
-                            navController.navigate(destination.route) {
-                                popUpTo(navController.graph.findStartDestination().id) {
-                                    saveState = true
+            if (showBottomBar) {
+                NavigationBar(
+                    containerColor = palette.surface,
+                    tonalElevation = 0.dp,
+                ) {
+                    TopDestination.entries.forEach { destination ->
+                        val selected = currentRoute == destination.route
+                        NavigationBarItem(
+                            selected = selected,
+                            onClick = {
+                                navController.navigate(destination.route) {
+                                    popUpTo(navController.graph.findStartDestination().id) {
+                                        saveState = true
+                                    }
+                                    launchSingleTop = true
+                                    restoreState = true
                                 }
-                                launchSingleTop = true
-                                restoreState = true
-                            }
-                        },
-                        icon = {
-                            Icon(
-                                painter = painterResource(destination.icon),
-                                contentDescription = null,
-                                tint = if (selected) palette.accent else palette.muted2,
-                            )
-                        },
-                        label = {
-                            Text(
-                                text = stringResource(destination.label),
-                                style = androidx.compose.material3.MaterialTheme.typography.labelSmall,
-                            )
-                        },
-                        colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = palette.accent,
-                            selectedTextColor = palette.accent,
-                            indicatorColor = Color.Transparent,
-                            unselectedIconColor = palette.muted2,
-                            unselectedTextColor = palette.muted2,
-                        ),
-                    )
+                            },
+                            icon = {
+                                Icon(
+                                    painter = painterResource(destination.icon),
+                                    contentDescription = null,
+                                    tint = if (selected) palette.accent else palette.muted2,
+                                )
+                            },
+                            label = {
+                                Text(
+                                    text = stringResource(destination.label),
+                                    style = androidx.compose.material3.MaterialTheme.typography.labelSmall,
+                                )
+                            },
+                            colors = NavigationBarItemDefaults.colors(
+                                selectedIconColor = palette.accent,
+                                selectedTextColor = palette.accent,
+                                indicatorColor = Color.Transparent,
+                                unselectedIconColor = palette.muted2,
+                                unselectedTextColor = palette.muted2,
+                            ),
+                        )
+                    }
                 }
             }
         },
@@ -118,7 +127,41 @@ fun MainScaffold(
                     ListScreen(onSoon = onSoon)
                 }
                 composable(TopDestination.RECIPES.route) {
-                    RecipesScreen()
+                    RecipesScreen(
+                        onRecipeClick = { recipeId ->
+                            navController.navigate(Routes.recipeDetail(recipeId))
+                        },
+                        onCreateRecipe = {
+                            navController.navigate(Routes.recipeEditor(RecipeEditorViewModel.NEW_RECIPE))
+                        },
+                    )
+                }
+                composable(
+                    route = Routes.RECIPE_DETAIL,
+                    arguments = listOf(navArgument("recipeId") { type = NavType.StringType }),
+                ) {
+                    RecipeDetailScreen(
+                        onBack = {
+                            navController.popBackStack()
+                            Unit
+                        },
+                        onSoon = onSoon,
+                    )
+                }
+                composable(
+                    route = Routes.RECIPE_EDITOR,
+                    arguments = listOf(navArgument("recipeId") { type = NavType.StringType }),
+                ) {
+                    RecipeEditorScreen(
+                        onBack = {
+                            navController.popBackStack()
+                            Unit
+                        },
+                        onSaved = {
+                            navController.popBackStack()
+                            Unit
+                        },
+                    )
                 }
                 composable(TopDestination.PLAN.route) {
                     PlanScreen()

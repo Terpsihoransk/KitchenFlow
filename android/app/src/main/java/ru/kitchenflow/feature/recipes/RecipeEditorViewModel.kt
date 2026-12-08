@@ -1,0 +1,217 @@
+package ru.kitchenflow.feature.recipes
+
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import dagger.hilt.android.lifecycle.HiltViewModel
+import java.time.Instant
+import java.util.UUID
+import javax.inject.Inject
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import ru.kitchenflow.core.data.RecipeRepository
+import ru.kitchenflow.core.domain.DishGroup
+import ru.kitchenflow.core.domain.Ingredient
+import ru.kitchenflow.core.domain.NoteType
+import ru.kitchenflow.core.domain.Recipe
+import ru.kitchenflow.core.domain.RecipeNote
+import ru.kitchenflow.core.domain.RecipeStep
+import ru.kitchenflow.core.domain.Unit
+
+data class IngredientDraft(
+    val id: String = UUID.randomUUID().toString(),
+    val name: String = "",
+    val qty: String = "",
+    val unit: Unit = Unit.GRAM,
+)
+
+data class StepDraft(
+    val id: String = UUID.randomUUID().toString(),
+    val text: String = "",
+)
+
+data class NoteDraft(
+    val id: String = UUID.randomUUID().toString(),
+    val title: String = "",
+    val url: String = "",
+)
+
+data class RecipeEditorUiState(
+    val isNew: Boolean = true,
+    val loading: Boolean = false,
+    val saving: Boolean = false,
+    val title: String = "",
+    val description: String = "",
+    val servings: String = "2",
+    val dishGroup: DishGroup = DishGroup.OTHER,
+    val ingredients: List<IngredientDraft> = listOf(IngredientDraft()),
+    val steps: List<StepDraft> = listOf(StepDraft()),
+    val notes: List<NoteDraft> = emptyList(),
+    val error: String? = null,
+    val saved: Boolean = false,
+)
+
+@HiltViewModel
+class RecipeEditorViewModel @Inject constructor(
+    savedStateHandle: SavedStateHandle,
+    private val repository: RecipeRepository,
+) : ViewModel() {
+
+    private val recipeId: String = savedStateHandle["recipeId"] ?: NEW_RECIPE
+    private val isNew = recipeId == NEW_RECIPE
+    private var original: Recipe? = null
+
+    private val _uiState = MutableStateFlow(RecipeEditorUiState(isNew = isNew, loading = !isNew))
+    val uiState: StateFlow<RecipeEditorUiState> = _uiState.asStateFlow()
+
+    init {
+        if (!isNew) {
+            viewModelScope.launch {
+                val recipe = repository.observeRecipe(recipeId).first()
+                if (recipe == null) {
+                    _uiState.update { it.copy(loading = false, error = "Рецепт не найден") }
+                } else {
+                    original = recipe
+                    _uiState.value = recipe.toEditorState()
+                }
+            }
+        }
+    }
+
+    fun setTitle(value: String) = _uiState.update { it.copy(title = value, error = null) }
+
+    fun setDescription(value: String) = _uiState.update { it.copy(description = value) }
+
+    fun setServings(value: String) = _uiState.update {
+        it.copy(servings = value.filter { char -> char.isDigit() })
+    }
+
+    fun setDishGroup(value: DishGroup) = _uiState.update { it.copy(dishGroup = value) }
+
+    fun addIngredient() = _uiState.update {
+        it.copy(ingredients = it.ingredients + IngredientDraft())
+    }
+
+    fun updateIngredient(id: String, transform: (IngredientDraft) -> IngredientDraft) =
+        _uiState.update { state ->
+            state.copy(ingredients = state.ingredients.map { if (it.id == id) transform(it) else it })
+        }
+
+    fun removeIngredient(id: String) = _uiState.update { state ->
+        state.copy(ingredients = state.ingredients.filterNot { it.id == id })
+    }
+
+    fun addStep() = _uiState.update { it.copy(steps = it.steps + StepDraft()) }
+
+    fun updateStep(id: String, value: String) = _uiState.update { state ->
+        state.copy(steps = state.steps.map { if (it.id == id) it.copy(text = value) else it })
+    }
+
+    fun removeStep(id: String) = _uiState.update { state ->
+        state.copy(steps = state.steps.filterNot { it.id == id })
+    }
+
+    fun addNote() = _uiState.update { it.copy(notes = it.notes + NoteDraft()) }
+
+    fun updateNote(id: String, transform: (NoteDraft) -> NoteDraft) = _uiState.update { state ->
+        state.copy(notes = state.notes.map { if (it.id == id) transform(it) else it })
+    }
+
+    fun removeNote(id: String) = _uiState.update { state ->
+        state.copy(notes = state.notes.filterNot { it.id == id })
+    }
+
+    fun save() {
+        val current = _uiState.value
+        val title = current.title.trim()
+        val servings = current.servings.toIntOrNull() ?: 0
+        if (title.isBlank()) {
+            _uiState.update { it.copy(error = "Введите название рецепта") }
+            return
+        }
+        if (servings <= 0) {
+            _uiState.update { it.copy(error = "Укажите количество порций") }
+            return
+        }
+
+        val recipe = Recipe(
+            id = original?.id ?: UUID.randomUUID().toString(),
+            ownerUid = original?.ownerUid.orEmpty(),
+            memberUids = original?.memberUids.orEmpty(),
+            title = title,
+            description = current.description.trim(),
+            servings = servings,
+            prepMinutes = original?.prepMinutes,
+            cookMinutes = original?.cookMinutes,
+            dishGroup = current.dishGroup,
+            ingredients = current.ingredients
+                .filter { it.name.isNotBlank() }
+                .map { draft ->
+                    Ingredient(
+                        id = draft.id,
+                        name = draft.name.trim(),
+                        qty = draft.qty.replace(',', '.').toDoubleOrNull(),
+                        unit = draft.unit,
+                    )
+                },
+            steps = current.steps
+                .filter { it.text.isNotBlank() }
+                .mapIndexed { index, draft ->
+                    RecipeStep(id = draft.id, order = index + 1, text = draft.text.trim())
+                },
+            notes = current.notes
+                .filter { it.title.isNotBlank() }
+                .mapIndexed { index, draft ->
+                    RecipeNote(
+                        id = draft.id,
+                        type = NoteType.LINK,
+                        title = draft.title.trim(),
+                        url = draft.url.trim().takeIf { it.isNotBlank() },
+                        order = index,
+                    )
+                },
+            tags = original?.tags.orEmpty(),
+            createdAt = original?.createdAt ?: Instant.now(),
+            updatedAt = Instant.now(),
+        )
+
+        viewModelScope.launch {
+            _uiState.update { it.copy(saving = true, error = null) }
+            repository.saveRecipe(recipe)
+                .onSuccess { _uiState.update { it.copy(saving = false, saved = true) } }
+                .onFailure { error ->
+                    _uiState.update {
+                        it.copy(saving = false, error = error.message ?: "Не удалось сохранить")
+                    }
+                }
+        }
+    }
+
+    private fun Recipe.toEditorState() = RecipeEditorUiState(
+        isNew = false,
+        loading = false,
+        title = title,
+        description = description,
+        servings = servings.toString(),
+        dishGroup = dishGroup,
+        ingredients = ingredients.map {
+            IngredientDraft(
+                id = it.id,
+                name = it.name,
+                qty = it.qty?.toString()?.replace('.', ',').orEmpty(),
+                unit = it.unit,
+            )
+        }.ifEmpty { listOf(IngredientDraft()) },
+        steps = steps.sortedBy { it.order }.map { StepDraft(id = it.id, text = it.text) }
+            .ifEmpty { listOf(StepDraft()) },
+        notes = notes.sortedBy { it.order }.map { NoteDraft(it.id, it.title, it.url.orEmpty()) },
+    )
+
+    companion object {
+        const val NEW_RECIPE = "new"
+    }
+}

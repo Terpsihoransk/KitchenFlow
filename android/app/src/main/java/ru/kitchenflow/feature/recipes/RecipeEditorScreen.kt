@@ -1,0 +1,446 @@
+package ru.kitchenflow.feature.recipes
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import ru.kitchenflow.R
+import ru.kitchenflow.core.designsystem.KfPrimaryButton
+import ru.kitchenflow.core.designsystem.LocalKfPalette
+import ru.kitchenflow.core.domain.DishGroup
+import ru.kitchenflow.core.domain.Unit as IngredientUnit
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun RecipeEditorScreen(
+    onBack: () -> Unit,
+    onSaved: () -> Unit,
+    viewModel: RecipeEditorViewModel = hiltViewModel(),
+) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val palette = LocalKfPalette.current
+
+    LaunchedEffect(state.saved) {
+        if (state.saved) onSaved()
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .imePadding(),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Surface(
+                onClick = onBack,
+                color = palette.surface,
+                shape = RoundedCornerShape(12.dp),
+                border = BorderStroke(1.dp, palette.border),
+                modifier = Modifier.size(40.dp),
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_arrow_back),
+                        contentDescription = "Назад",
+                        tint = palette.ink,
+                        modifier = Modifier.size(19.dp),
+                    )
+                }
+            }
+            Spacer(Modifier.width(12.dp))
+            Text(
+                text = if (state.isNew) "Новый рецепт" else "Редактировать рецепт",
+                style = MaterialTheme.typography.titleLarge,
+                color = palette.ink,
+                modifier = Modifier.weight(1f),
+            )
+            TextButton(onClick = viewModel::save, enabled = !state.saving && !state.loading) {
+                if (state.saving) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(16.dp),
+                        strokeWidth = 2.dp,
+                        color = palette.accent,
+                    )
+                } else {
+                    Text(
+                        text = "Сохранить",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = palette.accent,
+                    )
+                }
+            }
+        }
+
+        if (state.loading) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(color = palette.accent)
+            }
+            return@Column
+        }
+
+        LazyColumn(
+            modifier = Modifier.weight(1f),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                start = 20.dp,
+                end = 20.dp,
+                top = 4.dp,
+                bottom = 24.dp,
+            ),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            item {
+                OutlinedTextField(
+                    value = state.title,
+                    onValueChange = viewModel::setTitle,
+                    label = { Text("Название") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = kfFieldColors(),
+                    shape = RoundedCornerShape(12.dp),
+                )
+            }
+            item {
+                OutlinedTextField(
+                    value = state.description,
+                    onValueChange = viewModel::setDescription,
+                    label = { Text("Короткое описание") },
+                    minLines = 2,
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = kfFieldColors(),
+                    shape = RoundedCornerShape(12.dp),
+                )
+            }
+            item {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedTextField(
+                        value = state.servings,
+                        onValueChange = viewModel::setServings,
+                        label = { Text("Порции") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier.width(110.dp),
+                        colors = kfFieldColors(),
+                        shape = RoundedCornerShape(12.dp),
+                    )
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            text = "Группа блюда",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = palette.muted,
+                        )
+                        Spacer(Modifier.height(5.dp))
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            DishGroup.entries.forEach { group ->
+                                GroupPill(
+                                    group = group,
+                                    selected = state.dishGroup == group,
+                                    onClick = { viewModel.setDishGroup(group) },
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            item {
+                SectionTitle("Ингредиенты") {
+                    TextButton(onClick = viewModel::addIngredient) {
+                        Text("+ Добавить", color = palette.accent)
+                    }
+                }
+            }
+            items(state.ingredients.size, key = { state.ingredients[it].id }) { index ->
+                val ingredient = state.ingredients[index]
+                IngredientEditorRow(
+                    draft = ingredient,
+                    onName = { value ->
+                        viewModel.updateIngredient(ingredient.id) { it.copy(name = value) }
+                    },
+                    onQty = { value ->
+                        viewModel.updateIngredient(ingredient.id) { it.copy(qty = value) }
+                    },
+                    onUnit = { unit ->
+                        viewModel.updateIngredient(ingredient.id) { it.copy(unit = unit) }
+                    },
+                    onRemove = { viewModel.removeIngredient(ingredient.id) },
+                )
+            }
+
+            item {
+                SectionTitle("Шаги") {
+                    TextButton(onClick = viewModel::addStep) {
+                        Text("+ Добавить", color = palette.accent)
+                    }
+                }
+            }
+            items(state.steps.size, key = { state.steps[it].id }) { index ->
+                val step = state.steps[index]
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = (index + 1).toString(),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = palette.accent,
+                        modifier = Modifier.width(24.dp),
+                    )
+                    OutlinedTextField(
+                        value = step.text,
+                        onValueChange = { viewModel.updateStep(step.id, it) },
+                        placeholder = { Text("Что сделать") },
+                        modifier = Modifier.weight(1f),
+                        colors = kfFieldColors(),
+                        shape = RoundedCornerShape(12.dp),
+                    )
+                    IconButton(onClick = { viewModel.removeStep(step.id) }) {
+                        Icon(
+                            imageVector = Icons.Outlined.Close,
+                            contentDescription = "Удалить шаг",
+                            tint = palette.muted2,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                }
+            }
+
+            item {
+                SectionTitle("Заметки") {
+                    TextButton(onClick = viewModel::addNote) {
+                        Text("+ Добавить", color = palette.accent)
+                    }
+                }
+            }
+            items(state.notes.size, key = { state.notes[it].id }) { index ->
+                val note = state.notes[index]
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        OutlinedTextField(
+                            value = note.title,
+                            onValueChange = { value ->
+                                viewModel.updateNote(note.id) { it.copy(title = value) }
+                            },
+                            label = { Text("Название заметки") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f),
+                            colors = kfFieldColors(),
+                            shape = RoundedCornerShape(12.dp),
+                        )
+                        IconButton(onClick = { viewModel.removeNote(note.id) }) {
+                            Icon(
+                                imageVector = Icons.Outlined.Close,
+                                contentDescription = "Удалить заметку",
+                                tint = palette.muted2,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                    }
+                    OutlinedTextField(
+                        value = note.url,
+                        onValueChange = { value ->
+                            viewModel.updateNote(note.id) { it.copy(url = value) }
+                        },
+                        label = { Text("Ссылка") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = kfFieldColors(),
+                        shape = RoundedCornerShape(12.dp),
+                    )
+                }
+            }
+
+            if (state.error != null) {
+                item {
+                    Text(
+                        text = state.error.orEmpty(),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = palette.danger,
+                    )
+                }
+            }
+
+            item {
+                KfPrimaryButton(
+                    text = "Сохранить рецепт",
+                    onClick = viewModel::save,
+                    loading = state.saving,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun GroupPill(
+    group: DishGroup,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    val palette = LocalKfPalette.current
+    Surface(
+        onClick = onClick,
+        color = if (selected) palette.accent else palette.surface,
+        contentColor = if (selected) Color.White else palette.muted,
+        shape = RoundedCornerShape(6.dp),
+        border = BorderStroke(1.dp, if (selected) palette.accent else palette.border),
+    ) {
+        Text(
+            text = group.title,
+            style = MaterialTheme.typography.labelSmall,
+            modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp),
+        )
+    }
+}
+
+@Composable
+private fun IngredientEditorRow(
+    draft: IngredientDraft,
+    onName: (String) -> Unit,
+    onQty: (String) -> Unit,
+    onUnit: (IngredientUnit) -> Unit,
+    onRemove: () -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
+    ) {
+        OutlinedTextField(
+            value = draft.name,
+            onValueChange = onName,
+            placeholder = { Text("Продукт") },
+            singleLine = true,
+            modifier = Modifier.weight(1f),
+            colors = kfFieldColors(),
+            shape = RoundedCornerShape(10.dp),
+        )
+        OutlinedTextField(
+            value = draft.qty,
+            onValueChange = onQty,
+            placeholder = { Text("Кол-во") },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+            modifier = Modifier.width(96.dp),
+            colors = kfFieldColors(),
+            shape = RoundedCornerShape(10.dp),
+        )
+        UnitPicker(unit = draft.unit, onUnit = onUnit)
+        IconButton(onClick = onRemove) {
+            Icon(
+                imageVector = Icons.Outlined.Close,
+                contentDescription = "Удалить ингредиент",
+                tint = LocalKfPalette.current.muted2,
+                modifier = Modifier.size(18.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun UnitPicker(unit: IngredientUnit, onUnit: (IngredientUnit) -> Unit) {
+    val palette = LocalKfPalette.current
+    var expanded by remember { mutableStateOf(false) }
+    Box {
+        Surface(
+            onClick = { expanded = true },
+            color = palette.surface,
+            shape = RoundedCornerShape(10.dp),
+            border = BorderStroke(1.dp, palette.border),
+        ) {
+            Text(
+                text = unit.label,
+                style = MaterialTheme.typography.labelMedium,
+                color = palette.ink,
+                modifier = Modifier.padding(horizontal = 7.dp, vertical = 8.dp),
+            )
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            IngredientUnit.entries.forEach { item ->
+                DropdownMenuItem(
+                    text = { Text(item.label) },
+                    onClick = {
+                        onUnit(item)
+                        expanded = false
+                    },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SectionTitle(title: String, action: @Composable () -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = title.uppercase(),
+            style = MaterialTheme.typography.labelSmall,
+            color = LocalKfPalette.current.muted,
+            modifier = Modifier.weight(1f),
+        )
+        action()
+    }
+}
+
+@Composable
+private fun kfFieldColors() = OutlinedTextFieldDefaults.colors(
+    focusedBorderColor = LocalKfPalette.current.accent,
+    unfocusedBorderColor = LocalKfPalette.current.border,
+    focusedLabelColor = LocalKfPalette.current.accent,
+    unfocusedLabelColor = LocalKfPalette.current.muted,
+    cursorColor = LocalKfPalette.current.accent,
+    focusedContainerColor = LocalKfPalette.current.surface,
+    unfocusedContainerColor = LocalKfPalette.current.surface,
+)

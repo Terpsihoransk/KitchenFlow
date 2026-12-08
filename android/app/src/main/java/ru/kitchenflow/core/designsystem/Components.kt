@@ -19,6 +19,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -161,6 +162,27 @@ fun KfIconTile(
             contentDescription = null,
             tint = tint,
             modifier = Modifier.size((size * 0.48f).dp),
+        )
+    }
+}
+
+@Composable
+fun KfTag(
+    text: String,
+    background: Color,
+    color: Color,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        color = background,
+        shape = RoundedCornerShape(KfRadius.tag),
+        modifier = modifier,
+    ) {
+        Text(
+            text = text,
+            style = androidx.compose.material3.MaterialTheme.typography.labelSmall,
+            color = color,
+            modifier = Modifier.padding(horizontal = 5.dp, vertical = 3.dp),
         )
     }
 }
