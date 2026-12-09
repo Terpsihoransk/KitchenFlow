@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>KitchenFlow — social preview</title>
+<style>
+  @font-face {
+    font-family: "Manrope";
+    src: url("file:///C:/Users/arsen/KitchenFlow/android/app/src/main/res/font/manrope_extrabold.ttf") format("truetype");
+    font-weight: 800;
+    font-style: normal;
+  }
+  @font-face {
+    font-family: "Manrope";
+    src: url("file:///C:/Users/arsen/KitchenFlow/android/app/src/main/res/font/manrope_semibold.ttf") format("truetype");
+    font-weight: 600;
+    font-style: normal;
+  }
+  @font-face {
+    font-family: "Manrope";
+    src: url("file:///C:/Users/arsen/KitchenFlow/android/app/src/main/res/font/manrope_regular.ttf") format("truetype");
+    font-weight: 400;
+    font-style: normal;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    width: 1280px;
+    height: 640px;
+    overflow: hidden;
+    background: #F7F5F1;
+    color: #1C1D1A;
+    font-family: "Manrope", sans-serif;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: geometricPrecision;
+  }
+  .canvas {
+    position: relative;
+    width: 1280px;
+    height: 640px;
+    padding: 84px 88px;
+    display: flex;
+    align-items: center;
+    gap: 44px;
+  }
+  .brand {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    max-width: 720px;
+  }
+  .logo {
+    width: 128px;
+    height: 128px;
+    border-radius: 29px;
+    box-shadow: 0 18px 40px rgba(94, 125, 90, 0.22);
+  }
+  .eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 28px;
+    padding: 9px 13px;
+    border: 1px solid #DDE6D8;
+    border-radius: 999px;
+    background: #F0F5EC;
+    color: #5E7D5A;
+    font-size: 15px;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+  }
+  .eyebrow .dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #5E7D5A;
+  }
+  h1 {
+    margin: 18px 0 0;
+    font-size: 92px;
+    line-height: 0.98;
+    font-weight: 800;
+    letter-spacing: -0.045em;
+    color: #1C1D1A;
+  }
+  .subtitle {
+    margin: 18px 0 0;
+    max-width: 620px;
+    font-size: 29px;
+    line-height: 1.28;
+    font-weight: 400;
+    color: #6E6A61;
+  }
+  .pills {
+    display: flex;
+    gap: 8px;
+    margin-top: 30px;
+  }
+  .pill {
+    padding: 10px 16px;
+    border-radius: 999px;
+    background: #FFFFFF;
+    border: 1px solid #E4DFD6;
+    color: #4F4B43;
+    font-size: 16px;
+    font-weight: 600;
+  }
+  .pill.first {
+    background: #5E7D5A;
+    border-color: #5E7D5A;
+    color: #FFFFFF;
+  }
+  .art {
+    position: relative;
+    flex: none;
+    width: 336px;
+    height: 336px;
+    margin-left: auto;
+    border-radius: 50%;
+    background: #E7EEE3;
+    display: grid;
+    place-items: center;
+  }
+  .art::before {
+    content: "";
+    position: absolute;
+    inset: 28px;
+    border-radius: 50%;
+    border: 1px solid #D5E1CF;
+  }
+  .art svg {
+    width: 158px;
+    height: 158px;
+    color: #5E7D5A;
+  }
+  .art .badge {
+    position: absolute;
+    right: 18px;
+    bottom: 34px;
+    padding: 10px 14px;
+    border-radius: 14px;
+    background: #FFFFFF;
+    color: #5E7D5A;
+    font-size: 14px;
+    font-weight: 600;
+    box-shadow: 0 10px 24px rgba(69, 80, 64, 0.12);
+  }
+  .art .badge b {
+    font-weight: 800;
+  }
+</style>
+</head>
+<body>
+  <div class="canvas">
+    <div class="brand">
+      <svg class="logo" viewBox="0 0 512 512" aria-label="KitchenFlow">
+        <rect width="512" height="512" rx="116" fill="#5E7D5A"/>
+        <g transform="translate(85.333 85.333) scale(14.2222)" fill="none" stroke="#FFFFFF" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M20,4 C13,4 7,7 7,13 A6,6 0 0,0 13,19 C19,19 20,11 20,4 Z"/>
+          <path d="M4,21 C6,14 11,10 16,8"/>
+        </g>
+      </svg>
+
+      <span class="eyebrow"><span class="dot"></span>Android · Kotlin · Jetpack Compose</span>
+
+      <h1>KitchenFlow</h1>
+      <p class="subtitle">Меню на неделю и один список покупок для всей семьи.</p>
+
+      <div class="pills">
+        <span class="pill first">Рецепты</span>
+        <span class="pill">План</span>
+        <span class="pill">Покупки</span>
+        <span class="pill">Семья</span>
+      </div>
+    </div>
+
+    <div class="art">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M4,9.5 L20,9.5 L18.6,18.5 A2,2 0 0,1 16.6,20 L7.4,20 A2,2 0 0,1 5.4,18.5 Z"/>
+        <path d="M8.2,9.5 L12,4 L15.8,9.5"/>
+        <path d="M9.2,13 L9.2,16.2 M14.8,13 L14.8,16.2"/>
+      </svg>
+      <span class="badge"><b>1</b> список · вся семья</span>
+    </div>
+  </div>
+</body>
+</html>
