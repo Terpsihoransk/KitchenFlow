@@ -164,7 +164,21 @@ fun MainScaffold(
                     )
                 }
                 composable(TopDestination.PLAN.route) {
-                    PlanScreen()
+                    PlanScreen(
+                        onSoon = onSoon,
+                        onOpenRecipe = { recipeId ->
+                            navController.navigate(Routes.recipeDetail(recipeId))
+                        },
+                        onOpenList = {
+                            navController.navigate(TopDestination.LIST.route) {
+                                popUpTo(navController.graph.findStartDestination().id) {
+                                    saveState = true
+                                }
+                                launchSingleTop = true
+                                restoreState = true
+                            }
+                        },
+                    )
                 }
                 composable(TopDestination.BASE.route) {
                     BaseScreen(onSoon = onSoon)

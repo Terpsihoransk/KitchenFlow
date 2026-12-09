@@ -42,6 +42,7 @@ import ru.kitchenflow.R
 import ru.kitchenflow.core.designsystem.KfIconTile
 import ru.kitchenflow.core.designsystem.KfTag
 import ru.kitchenflow.core.designsystem.LocalKfPalette
+import ru.kitchenflow.core.domain.QuantityFormatter
 import ru.kitchenflow.core.domain.Recipe
 
 @Composable
@@ -240,7 +241,7 @@ private fun RecipeCard(
                 Spacer(Modifier.height(3.dp))
                 Text(
                     text = buildString {
-                        append(portionLabel(recipe.servings))
+                        append(QuantityFormatter.portions(recipe.servings))
                         recipe.totalMinutes?.let { append(" · $it мин") }
                     },
                     style = MaterialTheme.typography.bodySmall,
@@ -294,10 +295,4 @@ private fun EmptyRecipes(query: String, modifier: Modifier = Modifier) {
             textAlign = TextAlign.Center,
         )
     }
-}
-
-private fun portionLabel(servings: Int): String = when {
-    servings % 10 == 1 && servings % 100 != 11 -> "$servings порция"
-    servings % 10 in 2..4 && servings % 100 !in 12..14 -> "$servings порции"
-    else -> "$servings порций"
 }

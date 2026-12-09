@@ -21,23 +21,31 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.PlayCircle
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -49,7 +57,9 @@ import ru.kitchenflow.core.designsystem.KfSecondaryButton
 import ru.kitchenflow.core.designsystem.KfTag
 import ru.kitchenflow.core.designsystem.LocalKfPalette
 import ru.kitchenflow.core.domain.Ingredient
+import ru.kitchenflow.core.domain.MealSlot
 import ru.kitchenflow.core.domain.NoteType
+import ru.kitchenflow.core.domain.PlanDay
 import ru.kitchenflow.core.domain.QuantityFormatter
 import ru.kitchenflow.core.domain.Recipe
 import ru.kitchenflow.core.domain.RecipeNote
@@ -63,7 +73,9 @@ fun RecipeDetailScreen(
     viewModel: RecipeDetailViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val plan by viewModel.plan.collectAsStateWithLifecycle()
     val palette = LocalKfPalette.current
+    var showPlanDialog by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         viewModel.events.collect { message -> onSoon(message) }
@@ -188,13 +200,142 @@ fun RecipeDetailScreen(
                     )
                     KfSecondaryButton(
                         text = "В план",
-                        onClick = { onSoon("Добавление в план появится в следующем шаге") },
+                        onClick = { showPlanDialog = true },
                         icon = R.drawable.ic_calendar,
                         modifier = Modifier.weight(1f),
                     )
                 }
             }
         }
+    }
+
+    if (showPlanDialog) {
+        val days = plan?.days().orEmpty()
+        AddToPlanDialog(
+            days = days,
+            initialDate = days.firstOrNull { it.isToday }?.date ?: days.firstOrNull()?.date.orEmpty(),
+            initialServings = state.recipe?.servings ?: 1,
+            onDismiss = { showPlanDialog = false },
+            onConfirm = { date, slot, servings ->
+                viewModel.addToPlan(date, slot, servings)
+                showPlanDialog = false
+            },
+        )
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun AddToPlanDialog(
+    days: List<PlanDay>,
+    initialDate: String,
+    initialServings: Int,
+    onDismiss: () -> Unit,
+    onConfirm: (String, MealSlot, Int) -> Unit,
+) {
+    val palette = LocalKfPalette.current
+    var date by remember { mutableStateOf(initialDate) }
+    var slot by remember { mutableStateOf(MealSlot.DINNER) }
+    var servings by remember { mutableStateOf(initialServings.toString()) }
+
+    LaunchedEffect(days, initialDate) {
+        if (date.isBlank()) {
+            date = initialDate.ifBlank { days.firstOrNull()?.date.orEmpty() }
+        }
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("В план") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (days.isEmpty()) {
+                    Text(
+                        text = "План ещё не загружен",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = palette.muted,
+                    )
+                } else {
+                    Text(
+                        text = "День",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = palette.muted,
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        verticalArrangement = Arrangement.spacedBy(5.dp),
+                    ) {
+                        days.forEach { day ->
+                            PlanPickerChip(
+                                text = "${day.label} ${day.dayOfMonth}",
+                                selected = day.date == date,
+                                onClick = { date = day.date },
+                            )
+                        }
+                    }
+                    Text(
+                        text = "Приём пищи",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = palette.muted,
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        verticalArrangement = Arrangement.spacedBy(5.dp),
+                    ) {
+                        MealSlot.entries.forEach { item ->
+                            PlanPickerChip(
+                                text = item.title,
+                                selected = item == slot,
+                                onClick = { slot = item },
+                            )
+                        }
+                    }
+                    OutlinedTextField(
+                        value = servings,
+                        onValueChange = { value ->
+                            if (value.length <= 3 && value.all { it.isDigit() }) servings = value
+                        },
+                        label = { Text("Порции") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        shape = RoundedCornerShape(10.dp),
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    onConfirm(date, slot, servings.toIntOrNull() ?: initialServings)
+                },
+                enabled = days.isNotEmpty() && date.isNotBlank(),
+            ) {
+                Text("Добавить", color = palette.accent)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Отмена", color = palette.muted)
+            }
+        },
+    )
+}
+
+@Composable
+private fun PlanPickerChip(text: String, selected: Boolean, onClick: () -> Unit) {
+    val palette = LocalKfPalette.current
+    Surface(
+        onClick = onClick,
+        color = if (selected) palette.accent else palette.surface,
+        contentColor = if (selected) Color.White else palette.ink,
+        shape = RoundedCornerShape(9.dp),
+        border = BorderStroke(1.dp, if (selected) palette.accent else palette.border),
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelMedium,
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+        )
     }
 }
 

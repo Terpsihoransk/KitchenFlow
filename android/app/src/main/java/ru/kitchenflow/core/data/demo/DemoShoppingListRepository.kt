@@ -86,8 +86,8 @@ class DemoShoppingListRepository @Inject constructor() : ShoppingListRepository 
     private fun emptyShoppingList(periodSource: ShoppingList? = null) = ShoppingList(
         id = periodSource?.id ?: "demo-list",
         title = "Покупки",
-        periodStart = "2026-12-08",
-        periodEnd = "2026-12-14",
+        periodStart = "2026-12-07",
+        periodEnd = "2026-12-13",
         items = emptyList(),
     )
 }

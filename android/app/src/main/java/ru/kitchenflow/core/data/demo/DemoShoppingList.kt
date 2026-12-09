@@ -17,8 +17,8 @@ object DemoShoppingList {
     val list: ShoppingList = ShoppingList(
         id = "demo-list",
         title = "Покупки",
-        periodStart = "2026-12-08",
-        periodEnd = "2026-12-14",
+        periodStart = "2026-12-07",
+        periodEnd = "2026-12-13",
         items = listOf(
             ShoppingItem(
                 id = "item-tomato",

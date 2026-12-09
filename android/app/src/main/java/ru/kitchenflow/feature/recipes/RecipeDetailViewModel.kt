@@ -14,8 +14,12 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import ru.kitchenflow.core.data.PlanRepository
 import ru.kitchenflow.core.data.RecipeRepository
 import ru.kitchenflow.core.data.ShoppingListRepository
+import ru.kitchenflow.core.domain.MealSlot
+import ru.kitchenflow.core.domain.Plan
+import ru.kitchenflow.core.domain.QuantityFormatter
 import ru.kitchenflow.core.domain.Recipe
 
 data class RecipeDetailUiState(
@@ -29,12 +33,19 @@ class RecipeDetailViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     repository: RecipeRepository,
     private val shoppingListRepository: ShoppingListRepository,
+    private val planRepository: PlanRepository,
 ) : ViewModel() {
 
     private val recipeId: String = checkNotNull(savedStateHandle["recipeId"])
 
     private val _events = MutableSharedFlow<String>(extraBufferCapacity = 1)
     val events: SharedFlow<String> = _events.asSharedFlow()
+
+    val plan: StateFlow<Plan?> = planRepository.plan.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = null,
+    )
 
     val uiState: StateFlow<RecipeDetailUiState> = repository.observeRecipe(recipeId)
         .map { recipe -> RecipeDetailUiState(recipe = recipe, loading = false) }
@@ -59,7 +70,7 @@ class RecipeDetailViewModel @Inject constructor(
                 onSuccess = { added ->
                     _events.emit(
                         if (added > 0) {
-                            "Добавлено $added продуктов в список"
+                            "Добавлено ${QuantityFormatter.products(added)} в список"
                         } else {
                             "Список обновлён"
                         },
@@ -67,6 +78,18 @@ class RecipeDetailViewModel @Inject constructor(
                 },
                 onFailure = { error ->
                     _events.emit(error.message ?: "Не удалось добавить в список")
+                },
+            )
+        }
+    }
+
+    fun addToPlan(date: String, slot: MealSlot, servings: Int) {
+        val recipe = uiState.value.recipe ?: return
+        viewModelScope.launch {
+            planRepository.addRecipe(date, slot, recipe, servings).fold(
+                onSuccess = { _events.emit("Добавлено в план") },
+                onFailure = { error ->
+                    _events.emit(error.message ?: "Не удалось добавить в план")
                 },
             )
         }
