@@ -9,6 +9,7 @@ enum class Unit(val group: UnitGroup, val label: String) {
     LITER(UnitGroup.VOLUME, "л"),
     PIECE(UnitGroup.COUNT, "шт"),
     PACK(UnitGroup.COUNT, "упак."),
+    ROLL(UnitGroup.COUNT, "рул."),
     CAN(UnitGroup.COUNT, "банка"),
     BUNCH(UnitGroup.COUNT, "пучок"),
     CLOVE(UnitGroup.COUNT, "зубчик"),

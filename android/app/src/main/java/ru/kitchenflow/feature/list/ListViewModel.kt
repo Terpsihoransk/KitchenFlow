@@ -1,0 +1,65 @@
+package ru.kitchenflow.feature.list
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import ru.kitchenflow.core.data.ShoppingListRepository
+import ru.kitchenflow.core.domain.Category
+import ru.kitchenflow.core.domain.ShoppingList
+import ru.kitchenflow.core.domain.Unit
+
+enum class ListFilter(val label: String) {
+    ALL("Все"),
+    REMAINING("Осталось"),
+    BOUGHT("Куплено"),
+}
+
+data class ListUiState(
+    val list: ShoppingList? = null,
+    val filter: ListFilter = ListFilter.ALL,
+    val loading: Boolean = true,
+)
+
+@HiltViewModel
+class ListViewModel @Inject constructor(
+    private val repository: ShoppingListRepository,
+) : ViewModel() {
+
+    private val filter = MutableStateFlow(ListFilter.ALL)
+    val selectedFilter: StateFlow<ListFilter> = filter.asStateFlow()
+
+    val uiState: StateFlow<ListUiState> = combine(
+        repository.list,
+        filter,
+    ) { list, activeFilter ->
+        ListUiState(list = list, filter = activeFilter, loading = false)
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = ListUiState(),
+    )
+
+    fun setFilter(value: ListFilter) {
+        filter.value = value
+    }
+
+    fun toggle(itemId: String) {
+        viewModelScope.launch { repository.toggle(itemId) }
+    }
+
+    fun delete(itemId: String) {
+        viewModelScope.launch { repository.deleteItem(itemId) }
+    }
+
+    fun addItem(name: String, qty: Double?, unit: Unit, category: Category = Category.OTHER) {
+        viewModelScope.launch { repository.addItem(name, qty, unit, category) }
+    }
+}

@@ -167,7 +167,7 @@ fun MainScaffold(
                     PlanScreen()
                 }
                 composable(TopDestination.BASE.route) {
-                    BaseScreen()
+                    BaseScreen(onSoon = onSoon)
                 }
                 composable(TopDestination.FAMILY.route) {
                     FamilyScreen(

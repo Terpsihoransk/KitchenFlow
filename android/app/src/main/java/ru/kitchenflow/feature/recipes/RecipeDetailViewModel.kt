@@ -5,12 +5,17 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 import ru.kitchenflow.core.data.RecipeRepository
+import ru.kitchenflow.core.data.ShoppingListRepository
 import ru.kitchenflow.core.domain.Recipe
 
 data class RecipeDetailUiState(
@@ -23,9 +28,13 @@ data class RecipeDetailUiState(
 class RecipeDetailViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     repository: RecipeRepository,
+    private val shoppingListRepository: ShoppingListRepository,
 ) : ViewModel() {
 
     private val recipeId: String = checkNotNull(savedStateHandle["recipeId"])
+
+    private val _events = MutableSharedFlow<String>(extraBufferCapacity = 1)
+    val events: SharedFlow<String> = _events.asSharedFlow()
 
     val uiState: StateFlow<RecipeDetailUiState> = repository.observeRecipe(recipeId)
         .map { recipe -> RecipeDetailUiState(recipe = recipe, loading = false) }
@@ -42,4 +51,18 @@ class RecipeDetailViewModel @Inject constructor(
             started = SharingStarted.WhileSubscribed(5_000),
             initialValue = RecipeDetailUiState(),
         )
+
+    fun addToList() {
+        val recipe = uiState.value.recipe ?: return
+        viewModelScope.launch {
+            val added = shoppingListRepository.addRecipe(recipe, recipe.servings)
+            _events.emit(
+                if (added > 0) {
+                    "Добавлено $added продуктов в список"
+                } else {
+                    "Список обновлён"
+                },
+            )
+        }
+    }
 }
