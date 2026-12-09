@@ -1,0 +1,65 @@
+package ru.kitchenflow.core.data
+
+import javax.inject.Inject
+import javax.inject.Singleton
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
+import ru.kitchenflow.core.auth.AuthRepository
+import ru.kitchenflow.core.data.demo.DemoShoppingListRepository
+import ru.kitchenflow.core.data.firestore.FirestoreShoppingListRepository
+import ru.kitchenflow.core.domain.Category
+import ru.kitchenflow.core.domain.Recipe
+import ru.kitchenflow.core.domain.ShoppingList
+import ru.kitchenflow.core.domain.Unit
+
+@Singleton
+class ShoppingListRepositoryRouter @Inject constructor(
+    private val firestore: FirestoreShoppingListRepository,
+    private val demo: DemoShoppingListRepository,
+    private val authRepository: AuthRepository,
+) : ShoppingListRepository {
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val useFirestore: Flow<Boolean> = authRepository.account
+        .map { it != null && firestore.isAvailable }
+        .distinctUntilChanged()
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    override val list: Flow<ShoppingList?> = useFirestore.flatMapLatest { useRemote ->
+        if (useRemote) {
+            firestore.list.catch { emit(null) }
+        } else {
+            demo.list
+        }
+    }
+
+    override suspend fun toggle(itemId: String): Result<kotlin.Unit> =
+        if (useFirestore.first()) firestore.toggle(itemId) else demo.toggle(itemId)
+
+    override suspend fun addItem(
+        name: String,
+        qty: Double?,
+        unit: Unit,
+        category: Category,
+    ): Result<kotlin.Unit> =
+        if (useFirestore.first()) {
+            firestore.addItem(name, qty, unit, category)
+        } else {
+            demo.addItem(name, qty, unit, category)
+        }
+
+    override suspend fun deleteItem(itemId: String): Result<kotlin.Unit> =
+        if (useFirestore.first()) firestore.deleteItem(itemId) else demo.deleteItem(itemId)
+
+    override suspend fun addRecipe(recipe: Recipe, servings: Int): Result<Int> =
+        if (useFirestore.first()) {
+            firestore.addRecipe(recipe, servings)
+        } else {
+            demo.addRecipe(recipe, servings)
+        }
+}

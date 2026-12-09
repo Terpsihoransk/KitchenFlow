@@ -33,6 +33,7 @@ Android-приложение для планирования покупок на
 | [`docs/SPRINT-0.md`](docs/SPRINT-0.md) | Sprint 0: каркас Android, онбординг, пять вкладок, демо-режим, скриншоты |
 | [`docs/SPRINT-1.md`](docs/SPRINT-1.md) | Sprint 1: рецепты, Firestore-слой, список, детали, редактор |
 | [`docs/SPRINT-2.md`](docs/SPRINT-2.md) | Sprint 2: покупки, базовая корзина, добавление рецепта в список |
+| [`docs/SPRINT-3.md`](docs/SPRINT-3.md) | Sprint 3: Firestore-слой для базы и списка, роутеры, слияние рецептов |
 | [`docs/BUILD.md`](docs/BUILD.md) | Сборка, Firebase, эмуляторы, демо-режим |
 | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | Архитектура, Firestore, модель данных, агрегация единиц, шеринг, безопасность, этапы |
 | [`docs/DESIGN.md`](docs/DESIGN.md) | Финальная дизайн-система v1.0: палитра, типографика, компоненты, группы блюд |
@@ -51,7 +52,7 @@ Android-приложение для планирования покупок на
 
 Ориентир: P0 (MVP для семьи) — около 53 рабочих дней, релиз с полировкой и бетой — около 82 рабочих дней full-time. Детали и задачи: [`PLAN.md`](docs/PLAN.md), [`BACKLOG.md`](docs/BACKLOG.md).
 
-**Статус:** Sprint 0 — каркас, Sprint 1 — рецепты, Sprint 2 — покупки и база. Debug APK 28,2 МБ, unit-тесты 10/10. Онбординг, рецепты, редактор, список и база проверены на эмуляторе Pixel 6. Отчёты: [`SPRINT-0.md`](docs/SPRINT-0.md), [`SPRINT-1.md`](docs/SPRINT-1.md), [`SPRINT-2.md`](docs/SPRINT-2.md).
+**Статус:** Sprint 0 — каркас, Sprint 1 — рецепты, Sprint 2 — покупки и база, Sprint 3 — Firestore-слой для базы и списка. Debug APK 28,2 МБ, unit-тесты 17/17. Демо-путь проверен на эмуляторе Pixel 6; живой Firebase ждёт `google-services.json`. Отчёты: [`SPRINT-0.md`](docs/SPRINT-0.md), [`SPRINT-1.md`](docs/SPRINT-1.md), [`SPRINT-2.md`](docs/SPRINT-2.md), [`SPRINT-3.md`](docs/SPRINT-3.md).
 
 ## Мокап
 

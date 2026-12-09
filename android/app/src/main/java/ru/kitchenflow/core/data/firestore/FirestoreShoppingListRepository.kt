@@ -1,0 +1,279 @@
+package ru.kitchenflow.core.data.firestore
+
+import android.content.Context
+import com.google.firebase.FirebaseApp
+import com.google.firebase.Timestamp
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.ListenerRegistration
+import dagger.hilt.android.qualifiers.ApplicationContext
+import java.time.DayOfWeek
+import java.time.LocalDate
+import java.util.UUID
+import javax.inject.Inject
+import javax.inject.Singleton
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.tasks.await
+import ru.kitchenflow.core.data.ShoppingListRepository
+import ru.kitchenflow.core.domain.Category
+import ru.kitchenflow.core.domain.ItemSource
+import ru.kitchenflow.core.domain.Recipe
+import ru.kitchenflow.core.domain.ShoppingItem
+import ru.kitchenflow.core.domain.ShoppingList
+import ru.kitchenflow.core.domain.ShoppingListMerger
+import ru.kitchenflow.core.domain.SourceType
+import ru.kitchenflow.core.domain.Unit
+
+@Singleton
+class FirestoreShoppingListRepository @Inject constructor(
+    @ApplicationContext context: Context,
+) : ShoppingListRepository {
+
+    private val firestore: FirebaseFirestore? by lazy {
+        runCatching {
+            if (FirebaseApp.getApps(context).isNotEmpty()) {
+                FirebaseFirestore.getInstance()
+            } else {
+                null
+            }
+        }.getOrNull()
+    }
+
+    val isAvailable: Boolean get() = firestore != null
+
+    override val list: Flow<ShoppingList?> = flow {
+        val db = firestore
+        val uid = currentUid()
+        if (db == null || uid == null) {
+            emit(null)
+            return@flow
+        }
+        emitAll(observeList(db, ensureList(db, uid)))
+    }
+
+    override suspend fun toggle(itemId: String): Result<kotlin.Unit> {
+        val db = firestore ?: return Result.failure(IllegalStateException("Firebase не настроен"))
+        val uid = currentUid() ?: return Result.failure(IllegalStateException("Нет пользователя"))
+        return runCatching {
+            val currentListId = ensureList(db, uid)
+            val ref = itemRef(db, currentListId, itemId)
+            db.runTransaction { transaction ->
+                val snapshot = transaction.get(ref)
+                if (!snapshot.exists()) return@runTransaction
+                val checked = snapshot.getBoolean("checked") ?: false
+                val now = Timestamp.now()
+                transaction.update(
+                    ref,
+                    mapOf(
+                        "checked" to !checked,
+                        "checkedBy" to if (!checked) displayName() else null,
+                        "checkedAt" to if (!checked) now else null,
+                        "updatedAt" to now,
+                        "updatedBy" to uid,
+                    ),
+                )
+            }.await()
+            kotlin.Unit
+        }
+    }
+
+    override suspend fun addItem(
+        name: String,
+        qty: Double?,
+        unit: Unit,
+        category: Category,
+    ): Result<kotlin.Unit> {
+        val cleaned = name.trim()
+        if (cleaned.isBlank()) return Result.success(kotlin.Unit)
+        val db = firestore ?: return Result.failure(IllegalStateException("Firebase не настроен"))
+        val uid = currentUid() ?: return Result.failure(IllegalStateException("Нет пользователя"))
+        return runCatching {
+            val currentListId = ensureList(db, uid)
+            val item = ShoppingItem(
+                id = UUID.randomUUID().toString(),
+                name = cleaned,
+                qty = qty,
+                unit = unit,
+                category = category,
+                sources = listOf(ItemSource(SourceType.MANUAL, "manual", "Вручную", 7)),
+            )
+            itemRef(db, currentListId, item.id)
+                .set(item.toDto().toMap() + mapOf("updatedBy" to uid))
+                .await()
+            kotlin.Unit
+        }
+    }
+
+    override suspend fun deleteItem(itemId: String): Result<kotlin.Unit> {
+        val db = firestore ?: return Result.failure(IllegalStateException("Firebase не настроен"))
+        val uid = currentUid() ?: return Result.failure(IllegalStateException("Нет пользователя"))
+        return runCatching {
+            val currentListId = ensureList(db, uid)
+            itemRef(db, currentListId, itemId)
+                .update(
+                    mapOf(
+                        "deleted" to true,
+                        "updatedAt" to Timestamp.now(),
+                        "updatedBy" to uid,
+                    ),
+                )
+                .await()
+            kotlin.Unit
+        }
+    }
+
+    override suspend fun addRecipe(recipe: Recipe, servings: Int): Result<Int> {
+        val db = firestore ?: return Result.failure(IllegalStateException("Firebase не настроен"))
+        val uid = currentUid() ?: return Result.failure(IllegalStateException("Нет пользователя"))
+        val currentListId = ensureList(db, uid)
+        return runCatching {
+            val listRef = db.collection(LISTS).document(currentListId)
+            val itemsRef = listRef.collection(ITEMS)
+            val snapshot = itemsRef.whereEqualTo("deleted", false).get().await()
+            val existingItems = snapshot.documents.map {
+                ShoppingItemDto.fromSnapshot(it).toDomain()
+            }
+            val existingById = snapshot.documents.associateBy { it.id }
+            val merged = ShoppingListMerger.addRecipe(existingItems, recipe, servings)
+            val now = Timestamp.now()
+            val batch = db.batch()
+
+            merged.items.forEach { item ->
+                val document = existingById[item.id]
+                if (document == null) {
+                    batch.set(
+                        itemsRef.document(item.id),
+                        item.toDto().toMap() + mapOf(
+                            "updatedAt" to now,
+                            "updatedBy" to uid,
+                        ),
+                    )
+                } else {
+                    val before = ShoppingItemDto.fromSnapshot(document).toDomain()
+                    if (before != item) {
+                        batch.update(
+                            document.reference,
+                            mapOf(
+                                "name" to item.name,
+                                "normalizedName" to item.normalizedName,
+                                "qty" to item.qty,
+                                "qtyMax" to item.qtyMax,
+                                "unit" to item.unit.name,
+                                "category" to item.category.name,
+                                "sources" to item.sources.map { it.toDto().toMap() },
+                                "updatedAt" to now,
+                                "updatedBy" to uid,
+                            ),
+                        )
+                    }
+                }
+            }
+
+            batch.update(listRef, mapOf("updatedAt" to now))
+            batch.commit().await()
+            merged.addedCount
+        }
+    }
+
+    private fun observeList(db: FirebaseFirestore, listId: String): Flow<ShoppingList?> = combine(
+        observeListDocument(db, listId),
+        observeItems(db, listId),
+    ) { list, items ->
+        list?.toDomain(items)
+    }
+
+    private fun observeListDocument(
+        db: FirebaseFirestore,
+        listId: String,
+    ): Flow<ShoppingListDto?> = callbackFlow {
+        val registration: ListenerRegistration = db.collection(LISTS)
+            .document(listId)
+            .addSnapshotListener { snapshot, error ->
+                if (error != null) {
+                    close(error)
+                    return@addSnapshotListener
+                }
+                val list = snapshot
+                    ?.takeIf { it.exists() }
+                    ?.let { ShoppingListDto.fromSnapshot(it) }
+                trySend(list)
+            }
+        awaitClose { registration.remove() }
+    }
+
+    private fun observeItems(
+        db: FirebaseFirestore,
+        listId: String,
+    ): Flow<List<ShoppingItem>> = callbackFlow {
+        val registration: ListenerRegistration = db.collection(LISTS)
+            .document(listId)
+            .collection(ITEMS)
+            .whereEqualTo("deleted", false)
+            .addSnapshotListener { snapshot, error ->
+                if (error != null) {
+                    close(error)
+                    return@addSnapshotListener
+                }
+                val items = snapshot?.documents
+                    ?.map { ShoppingItemDto.fromSnapshot(it).toDomain() }
+                    ?.sortedWith(compareBy({ it.category.order }, { it.name }))
+                    .orEmpty()
+                trySend(items)
+            }
+        awaitClose { registration.remove() }
+    }
+
+    private suspend fun ensureList(db: FirebaseFirestore, uid: String): String {
+        val id = listId(uid)
+        val ref = db.collection(LISTS).document(id)
+        val snapshot = ref.get().await()
+        if (!snapshot.exists()) {
+            val start = LocalDate.now().with(DayOfWeek.MONDAY)
+            val end = start.plusDays(6)
+            val now = Timestamp.now()
+            ref.set(
+                ShoppingListDto(
+                    id = id,
+                    ownerUid = uid,
+                    memberUids = listOf(uid),
+                    roles = mapOf(uid to "owner"),
+                    title = "Покупки",
+                    periodStart = start.toString(),
+                    periodEnd = end.toString(),
+                    status = "ACTIVE",
+                    createdAt = now,
+                    updatedAt = now,
+                    deleted = false,
+                ).toMap(),
+            ).await()
+        }
+        return id
+    }
+
+    private fun itemRef(db: FirebaseFirestore, listId: String, itemId: String) = db
+        .collection(LISTS)
+        .document(listId)
+        .collection(ITEMS)
+        .document(itemId)
+
+    private fun listId(uid: String): String = "$LIST_PREFIX$uid"
+
+    private fun displayName(): String = runCatching {
+        FirebaseAuth.getInstance().currentUser?.displayName?.takeIf { it.isNotBlank() }
+    }.getOrNull() ?: "Вы"
+
+    private fun currentUid(): String? = runCatching {
+        FirebaseAuth.getInstance().currentUser?.uid
+    }.getOrNull()
+
+    private companion object {
+        const val LISTS = "lists"
+        const val ITEMS = "items"
+        const val LIST_PREFIX = "list_"
+    }
+}

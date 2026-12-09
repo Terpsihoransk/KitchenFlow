@@ -17,23 +17,26 @@ class DemoBaseBasketRepository @Inject constructor() : BaseBasketRepository {
 
     override val items: Flow<List<BaseItem>> = state.asStateFlow()
 
-    override suspend fun toggle(id: String) {
+    override suspend fun toggle(id: String): Result<Unit> {
         state.update { items ->
             items.map {
                 if (it.id == id) it.copy(includeByDefault = !it.includeByDefault) else it
             }
         }
+        return Result.success(Unit)
     }
 
-    override suspend fun save(item: BaseItem) {
+    override suspend fun save(item: BaseItem): Result<Unit> {
         state.update { items ->
             items.filterNot { it.id == item.id }
                 .plus(item)
                 .sortedWith(compareBy({ it.category.order }, { it.name }))
         }
+        return Result.success(Unit)
     }
 
-    override suspend fun delete(id: String) {
+    override suspend fun delete(id: String): Result<Unit> {
         state.update { items -> items.filterNot { it.id == id } }
+        return Result.success(Unit)
     }
 }

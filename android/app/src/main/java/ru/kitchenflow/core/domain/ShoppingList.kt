@@ -25,6 +25,7 @@ data class ShoppingItem(
     val category: Category = Category.OTHER,
     val sources: List<ItemSource> = emptyList(),
     val note: String? = null,
+    val removedByUser: Boolean = false,
 )
 
 data class ItemSource(

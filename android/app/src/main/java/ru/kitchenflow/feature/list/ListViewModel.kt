@@ -4,9 +4,12 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
@@ -36,6 +39,9 @@ class ListViewModel @Inject constructor(
     private val filter = MutableStateFlow(ListFilter.ALL)
     val selectedFilter: StateFlow<ListFilter> = filter.asStateFlow()
 
+    private val _events = MutableSharedFlow<String>(extraBufferCapacity = 1)
+    val events: SharedFlow<String> = _events.asSharedFlow()
+
     val uiState: StateFlow<ListUiState> = combine(
         repository.list,
         filter,
@@ -52,14 +58,21 @@ class ListViewModel @Inject constructor(
     }
 
     fun toggle(itemId: String) {
-        viewModelScope.launch { repository.toggle(itemId) }
+        viewModelScope.launch {
+            repository.toggle(itemId).onFailure { _events.emit("Не удалось обновить продукт") }
+        }
     }
 
     fun delete(itemId: String) {
-        viewModelScope.launch { repository.deleteItem(itemId) }
+        viewModelScope.launch {
+            repository.deleteItem(itemId).onFailure { _events.emit("Не удалось удалить продукт") }
+        }
     }
 
     fun addItem(name: String, qty: Double?, unit: Unit, category: Category = Category.OTHER) {
-        viewModelScope.launch { repository.addItem(name, qty, unit, category) }
+        viewModelScope.launch {
+            repository.addItem(name, qty, unit, category)
+                .onFailure { _events.emit("Не удалось добавить продукт") }
+        }
     }
 }
