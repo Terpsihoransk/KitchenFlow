@@ -5,8 +5,11 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.util.UUID
 import javax.inject.Inject
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -27,6 +30,9 @@ class BaseBasketViewModel @Inject constructor(
     private val repository: BaseBasketRepository,
 ) : ViewModel() {
 
+    private val _events = MutableSharedFlow<String>(extraBufferCapacity = 1)
+    val events: SharedFlow<String> = _events.asSharedFlow()
+
     val uiState: StateFlow<BaseBasketUiState> = repository.items
         .map { items -> BaseBasketUiState(items = items, loading = false) }
         .stateIn(
@@ -36,7 +42,9 @@ class BaseBasketViewModel @Inject constructor(
         )
 
     fun toggle(id: String) {
-        viewModelScope.launch { repository.toggle(id) }
+        viewModelScope.launch {
+            repository.toggle(id).onFailure { _events.emit("Не удалось изменить продукт") }
+        }
     }
 
     fun add(name: String, qty: Double?, unit: Unit) {
@@ -51,7 +59,7 @@ class BaseBasketViewModel @Inject constructor(
                     unit = unit,
                     category = Category.OTHER,
                 ),
-            )
+            ).onFailure { _events.emit("Не удалось добавить продукт") }
         }
     }
 }

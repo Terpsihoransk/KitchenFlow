@@ -13,7 +13,7 @@ class DemoShoppingListRepositoryTest {
         val before = repository.list.first()!!
         val target = before.items.first { !it.checked }
 
-        repository.toggle(target.id)
+        assertTrue(repository.toggle(target.id).isSuccess)
         val after = repository.list.first()!!
 
         val updated = after.items.first { it.id == target.id }
@@ -26,7 +26,8 @@ class DemoShoppingListRepositoryTest {
         val repository = DemoShoppingListRepository()
         val recipe = DemoRecipes.all.first { it.id == "demo-pasta" }
 
-        repository.addRecipe(recipe, recipe.servings)
+        val result = repository.addRecipe(recipe, recipe.servings)
+        assertTrue(result.isSuccess)
         val list = repository.list.first()!!
 
         assertTrue(list.items.any { item -> item.sources.any { it.id == recipe.id } })

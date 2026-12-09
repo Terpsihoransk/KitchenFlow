@@ -13,6 +13,7 @@ import ru.kitchenflow.core.domain.ItemSource
 import ru.kitchenflow.core.domain.Recipe
 import ru.kitchenflow.core.domain.ShoppingItem
 import ru.kitchenflow.core.domain.ShoppingList
+import ru.kitchenflow.core.domain.ShoppingListMerger
 import ru.kitchenflow.core.domain.SourceType
 import ru.kitchenflow.core.domain.Unit
 
@@ -22,7 +23,7 @@ class DemoShoppingListRepository @Inject constructor() : ShoppingListRepository 
 
     override val list: Flow<ShoppingList?> = state.asStateFlow()
 
-    override suspend fun toggle(itemId: String) {
+    override suspend fun toggle(itemId: String): Result<kotlin.Unit> {
         state.update { current ->
             current?.copy(
                 items = current.items.map { item ->
@@ -37,6 +38,7 @@ class DemoShoppingListRepository @Inject constructor() : ShoppingListRepository 
                 },
             )
         }
+        return Result.success(kotlin.Unit)
     }
 
     override suspend fun addItem(
@@ -44,9 +46,9 @@ class DemoShoppingListRepository @Inject constructor() : ShoppingListRepository 
         qty: Double?,
         unit: Unit,
         category: Category,
-    ) {
+    ): Result<kotlin.Unit> {
         val cleaned = name.trim()
-        if (cleaned.isBlank()) return
+        if (cleaned.isBlank()) return Result.success(kotlin.Unit)
         state.update { current ->
             val base = current ?: emptyShoppingList(current)
             base.copy(
@@ -60,67 +62,25 @@ class DemoShoppingListRepository @Inject constructor() : ShoppingListRepository 
                 )).sortedWith(compareBy({ it.category.order }, { it.name })),
             )
         }
+        return Result.success(kotlin.Unit)
     }
 
-    override suspend fun deleteItem(itemId: String) {
+    override suspend fun deleteItem(itemId: String): Result<kotlin.Unit> {
         state.update { current ->
             current?.copy(items = current.items.filterNot { it.id == itemId })
         }
+        return Result.success(kotlin.Unit)
     }
 
-    override suspend fun addRecipe(recipe: Recipe, servings: Int): Int {
-        val factor = if (recipe.servings > 0) servings.toDouble() / recipe.servings else 1.0
-        val source = ItemSource(
-            type = SourceType.RECIPE,
-            id = recipe.id,
-            title = recipe.title,
-            colorIndex = kotlin.math.abs(recipe.id.hashCode()) % 6,
-        )
+    override suspend fun addRecipe(recipe: Recipe, servings: Int): Result<Int> {
         var added = 0
-
         state.update { current ->
             val base = current ?: emptyShoppingList()
-            val items = base.items.toMutableList()
-
-            recipe.ingredients.forEach { ingredient ->
-                val index = items.indexOfFirst {
-                    it.normalizedName == ingredient.normalizedName && it.unit == ingredient.unit
-                }
-                val qty = ingredient.qty?.times(factor)
-                if (index >= 0) {
-                    val existing = items[index]
-                    val mergedSources = if (existing.sources.any {
-                            it.type == source.type && it.id == source.id
-                        }
-                    ) {
-                        existing.sources
-                    } else {
-                        existing.sources + source
-                    }
-                    items[index] = existing.copy(
-                        qty = when {
-                            existing.qty != null && qty != null -> existing.qty + qty
-                            existing.qty != null -> existing.qty
-                            else -> qty
-                        },
-                        sources = mergedSources,
-                    )
-                } else {
-                    items += ShoppingItem(
-                        id = UUID.randomUUID().toString(),
-                        name = ingredient.name,
-                        qty = qty,
-                        unit = ingredient.unit,
-                        category = Category.OTHER,
-                        sources = listOf(source),
-                    )
-                    added += 1
-                }
-            }
-
-            base.copy(items = items.sortedWith(compareBy({ it.category.order }, { it.name })))
+            val merged = ShoppingListMerger.addRecipe(base.items, recipe, servings)
+            added = merged.addedCount
+            base.copy(items = merged.items)
         }
-        return added
+        return Result.success(added)
     }
 
     private fun emptyShoppingList(periodSource: ShoppingList? = null) = ShoppingList(

@@ -9,8 +9,8 @@ import ru.kitchenflow.core.domain.Unit
 interface ShoppingListRepository {
     val list: Flow<ShoppingList?>
 
-    suspend fun toggle(itemId: String)
-    suspend fun addItem(name: String, qty: Double?, unit: Unit, category: Category)
-    suspend fun deleteItem(itemId: String)
-    suspend fun addRecipe(recipe: Recipe, servings: Int): Int
+    suspend fun toggle(itemId: String): Result<kotlin.Unit>
+    suspend fun addItem(name: String, qty: Double?, unit: Unit, category: Category): Result<kotlin.Unit>
+    suspend fun deleteItem(itemId: String): Result<kotlin.Unit>
+    suspend fun addRecipe(recipe: Recipe, servings: Int): Result<Int>
 }

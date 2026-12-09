@@ -55,12 +55,18 @@ class RecipeDetailViewModel @Inject constructor(
     fun addToList() {
         val recipe = uiState.value.recipe ?: return
         viewModelScope.launch {
-            val added = shoppingListRepository.addRecipe(recipe, recipe.servings)
-            _events.emit(
-                if (added > 0) {
-                    "Добавлено $added продуктов в список"
-                } else {
-                    "Список обновлён"
+            shoppingListRepository.addRecipe(recipe, recipe.servings).fold(
+                onSuccess = { added ->
+                    _events.emit(
+                        if (added > 0) {
+                            "Добавлено $added продуктов в список"
+                        } else {
+                            "Список обновлён"
+                        },
+                    )
+                },
+                onFailure = { error ->
+                    _events.emit(error.message ?: "Не удалось добавить в список")
                 },
             )
         }

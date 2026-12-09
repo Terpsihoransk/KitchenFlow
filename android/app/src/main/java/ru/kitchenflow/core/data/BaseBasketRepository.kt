@@ -5,7 +5,8 @@ import ru.kitchenflow.core.domain.BaseItem
 
 interface BaseBasketRepository {
     val items: Flow<List<BaseItem>>
-    suspend fun toggle(id: String)
-    suspend fun save(item: BaseItem)
-    suspend fun delete(id: String)
+
+    suspend fun toggle(id: String): Result<Unit>
+    suspend fun save(item: BaseItem): Result<Unit>
+    suspend fun delete(id: String): Result<Unit>
 }
