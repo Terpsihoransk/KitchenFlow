@@ -6,6 +6,10 @@
 
 <p align="center"><b>Меню на неделю и один список покупок для всей семьи.</b></p>
 
+<p align="center">
+  <a href="https://github.com/Terpsihoransk/KitchenFlow/actions/workflows/android.yml"><img src="https://github.com/Terpsihoransk/KitchenFlow/actions/workflows/android.yml/badge.svg" alt="Android CI"></a>
+</p>
+
 Android-приложение для планирования покупок на одну-две недели. Пользователь ведёт рецепты и постоянную базовую корзину, выбирает рецепты на период, приложение собирает список покупок и показывает, из какого рецепта или раздела взялся каждый продукт.
 
 Списками, рецептами и базовой корзиной можно делиться с семьёй и друзьями по email.
@@ -13,6 +17,8 @@ Android-приложение для планирования покупок на
 Полное описание идеи, аудитории, сценариев и границ MVP: [`docs/PRODUCT.md`](docs/PRODUCT.md). Поведение экранов, переходы и состояния: [`docs/SCREENS.md`](docs/SCREENS.md).
 
 ## Разработка
+
+Репозиторий: [github.com/Terpsihoransk/KitchenFlow](https://github.com/Terpsihoransk/KitchenFlow).
 
 Ветка `master` защищена. Каждая доработка идёт через `feature/*`, `fix/*` или `docs/*` и pull request. CI собирает debug APK и запускает unit-тесты на JDK 25. Процесс, правила коммитов и команды: [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
