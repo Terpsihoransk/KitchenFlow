@@ -1,10 +1,20 @@
-# KitchenFlow
+<p align="center">
+  <img src="docs/brand/logo.png" width="104" height="104" alt="KitchenFlow">
+</p>
+
+<h1 align="center">KitchenFlow</h1>
+
+<p align="center"><b>Меню на неделю и один список покупок для всей семьи.</b></p>
 
 Android-приложение для планирования покупок на одну-две недели. Пользователь ведёт рецепты и постоянную базовую корзину, выбирает рецепты на период, приложение собирает список покупок и показывает, из какого рецепта или раздела взялся каждый продукт.
 
 Списками, рецептами и базовой корзиной можно делиться с семьёй и друзьями по email.
 
 Полное описание идеи, аудитории, сценариев и границ MVP: [`docs/PRODUCT.md`](docs/PRODUCT.md). Поведение экранов, переходы и состояния: [`docs/SCREENS.md`](docs/SCREENS.md).
+
+## Разработка
+
+Ветка `master` защищена. Каждая доработка идёт через `feature/*`, `fix/*` или `docs/*` и pull request. CI собирает debug APK и запускает unit-тесты на JDK 25. Процесс, правила коммитов и команды: [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
 ## Документы
 
@@ -21,6 +31,7 @@ Android-приложение для планирования покупок на
 | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | Архитектура, Firestore, модель данных, агрегация единиц, шеринг, безопасность, этапы |
 | [`docs/DESIGN.md`](docs/DESIGN.md) | Финальная дизайн-система v1.0: палитра, типографика, компоненты, группы блюд |
 | [`docs/DESIGN-BRIEF.md`](docs/DESIGN-BRIEF.md) | ТЗ на три варианта: экраны, данные, направления, приёмка |
+| [`docs/brand/README.md`](docs/brand/README.md) | Логотип, палитра, правила использования и social preview |
 | [`docs/mockup.html`](docs/mockup.html) | Интерактивный мокап из 9 экранов |
 | [`docs/mockup-cover.png`](docs/mockup-cover.png) | Превью мокапа |
 | [`docs/mockup-full.png`](docs/mockup-full.png) | Все 9 экранов одной картинкой |

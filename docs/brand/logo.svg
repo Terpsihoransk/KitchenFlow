@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-label="KitchenFlow">
+  <rect width="512" height="512" rx="116" fill="#5E7D5A"/>
+  <g transform="translate(85.333 85.333) scale(14.2222)" fill="none" stroke="#FFFFFF" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M20,4 C13,4 7,7 7,13 A6,6 0 0,0 13,19 C19,19 20,11 20,4 Z"/>
+    <path d="M4,21 C6,14 11,10 16,8"/>
+  </g>
+</svg>
