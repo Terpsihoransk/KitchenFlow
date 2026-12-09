@@ -38,8 +38,8 @@ class ShoppingDtoTest {
             memberUids = listOf("user"),
             roles = mapOf("user" to "owner"),
             title = "Покупки",
-            periodStart = "2026-12-08",
-            periodEnd = "2026-12-14",
+            periodStart = "2026-12-07",
+            periodEnd = "2026-12-13",
             createdAt = now,
             updatedAt = now,
         )
@@ -48,7 +48,8 @@ class ShoppingDtoTest {
 
         assertEquals("list_test", domain.id)
         assertEquals("Покупки", domain.title)
-        assertEquals("2026-12-08", domain.periodStart)
+        assertEquals("2026-12-07", domain.periodStart)
+        assertEquals("2026-12-13", domain.periodEnd)
         assertEquals(DemoShoppingList.list.items.size, domain.totalCount)
     }
 }

@@ -23,4 +23,32 @@ class QuantityFormatterTest {
     fun `formats to taste`() {
         assertEquals("по вкусу", QuantityFormatter.format(null, unit = Unit.TO_TASTE))
     }
+
+    @Test
+    fun `formats portions with russian plurals`() {
+        assertEquals("1 порция", QuantityFormatter.portions(1))
+        assertEquals("2 порции", QuantityFormatter.portions(2))
+        assertEquals("5 порций", QuantityFormatter.portions(5))
+        assertEquals("11 порций", QuantityFormatter.portions(11))
+        assertEquals("21 порция", QuantityFormatter.portions(21))
+    }
+
+    @Test
+    fun `formats products with russian plurals`() {
+        assertEquals("1 продукт", QuantityFormatter.products(1))
+        assertEquals("2 продукта", QuantityFormatter.products(2))
+        assertEquals("5 продуктов", QuantityFormatter.products(5))
+        assertEquals("11 продуктов", QuantityFormatter.products(11))
+        assertEquals("21 продукт", QuantityFormatter.products(21))
+    }
+
+    @Test
+    fun `formats meals and recipes with russian plurals`() {
+        assertEquals("1 блюдо", QuantityFormatter.meals(1))
+        assertEquals("2 блюда", QuantityFormatter.meals(2))
+        assertEquals("21 блюдо", QuantityFormatter.meals(21))
+        assertEquals("1 рецепт", QuantityFormatter.recipes(1))
+        assertEquals("4 рецепта", QuantityFormatter.recipes(4))
+        assertEquals("5 рецептов", QuantityFormatter.recipes(5))
+    }
 }

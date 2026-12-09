@@ -58,6 +58,7 @@ import ru.kitchenflow.core.designsystem.KfEmptyState
 import ru.kitchenflow.core.designsystem.KfTag
 import ru.kitchenflow.core.designsystem.LocalKfPalette
 import ru.kitchenflow.core.domain.Category
+import ru.kitchenflow.core.domain.DateRangeFormatter
 import ru.kitchenflow.core.domain.ItemSource
 import ru.kitchenflow.core.domain.QuantityFormatter
 import ru.kitchenflow.core.domain.ShoppingItem
@@ -94,7 +95,9 @@ fun ListScreen(
                         color = palette.ink,
                     )
                     Text(
-                        text = "Семья · 8–14 декабря",
+                        text = state.list?.let {
+                            "Семья · ${DateRangeFormatter.period(it.periodStart, it.periodEnd)}"
+                        } ?: "Семья",
                         style = MaterialTheme.typography.bodySmall,
                         color = palette.muted,
                     )
@@ -299,7 +302,7 @@ private fun ProgressCard(list: ShoppingList) {
             Spacer(Modifier.height(7.dp))
             Row {
                 Text(
-                    text = "Осталось ${list.remainingCount} продуктов",
+                    text = "Осталось ${QuantityFormatter.products(list.remainingCount)}",
                     style = MaterialTheme.typography.bodySmall,
                     color = palette.muted,
                     modifier = Modifier.weight(1f),
