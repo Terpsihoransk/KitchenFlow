@@ -8,7 +8,7 @@
 |---|---|
 | [`logo.svg`](logo.svg) | исходник знака, 512 × 512 |
 | [`logo.png`](logo.png) | растровая версия для README и соцсетей, 512 × 512 |
-| [`social-preview.png`](social-preview.png) | превью репозитория GitHub, 1280 × 640 |
+| [`social-preview.png`](social-preview.png) | превью репозитория GitHub, 1280 × 640; загружено в настройки репозитория |
 | [`social-preview.html`](social-preview.html) | исходник превью |
 
 ## Палитра
