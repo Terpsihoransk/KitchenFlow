@@ -346,7 +346,7 @@ class FirestoreSharingRepository @Inject constructor(
     private fun missingEntityMessage(entityType: ShareEntityType): String = when (entityType) {
         ShareEntityType.LIST -> "Сначала создайте список"
         ShareEntityType.BASE -> "Сначала откройте «Базу»"
-        ShareEntityType.PLAN -> "План пока недоступен"
+        ShareEntityType.PLAN -> "Сначала откройте «План»"
     }
 
     private fun currentUid(): String? = runCatching {

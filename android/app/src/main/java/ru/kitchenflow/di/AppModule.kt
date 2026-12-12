@@ -10,13 +10,13 @@ import ru.kitchenflow.core.auth.FirebaseAuthRepository
 import ru.kitchenflow.core.data.BaseBasketRepository
 import ru.kitchenflow.core.data.BaseBasketRepositoryRouter
 import ru.kitchenflow.core.data.PlanRepository
+import ru.kitchenflow.core.data.PlanRepositoryRouter
 import ru.kitchenflow.core.data.RecipeRepository
 import ru.kitchenflow.core.data.RecipeRepositoryRouter
 import ru.kitchenflow.core.data.SharingRepository
 import ru.kitchenflow.core.data.SharingRepositoryRouter
 import ru.kitchenflow.core.data.ShoppingListRepository
 import ru.kitchenflow.core.data.ShoppingListRepositoryRouter
-import ru.kitchenflow.core.data.demo.DemoPlanRepository
 
 @Module
 @InstallIn(SingletonComponent::class)
@@ -39,7 +39,7 @@ abstract class AppModule {
 
     @Binds
     @Singleton
-    abstract fun bindPlanRepository(impl: DemoPlanRepository): PlanRepository
+    abstract fun bindPlanRepository(impl: PlanRepositoryRouter): PlanRepository
 
     @Binds
     @Singleton
