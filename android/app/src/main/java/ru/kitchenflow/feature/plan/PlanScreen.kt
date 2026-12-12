@@ -24,6 +24,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -58,7 +60,10 @@ import ru.kitchenflow.R
 import ru.kitchenflow.core.designsystem.KfEmptyState
 import ru.kitchenflow.core.designsystem.KfIconTile
 import ru.kitchenflow.core.designsystem.KfPrimaryButton
+import ru.kitchenflow.core.designsystem.KfSecondaryButton
+import ru.kitchenflow.core.designsystem.KfTag
 import ru.kitchenflow.core.designsystem.LocalKfPalette
+import ru.kitchenflow.core.domain.AggregatedItem
 import ru.kitchenflow.core.domain.DateRangeFormatter
 import ru.kitchenflow.core.domain.MealSlot
 import ru.kitchenflow.core.domain.Plan
@@ -66,6 +71,8 @@ import ru.kitchenflow.core.domain.PlanDay
 import ru.kitchenflow.core.domain.PlanEntry
 import ru.kitchenflow.core.domain.QuantityFormatter
 import ru.kitchenflow.core.domain.Recipe
+import ru.kitchenflow.core.domain.ShoppingItem
+import ru.kitchenflow.core.domain.ShoppingListPreview
 import ru.kitchenflow.feature.recipes.iconRes
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -82,7 +89,6 @@ fun PlanScreen(
     val days = state.days
     var pickerSlot by remember { mutableStateOf<MealSlot?>(null) }
     var selectedEntry by remember { mutableStateOf<PlanEntry?>(null) }
-    var showCollectDialog by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         viewModel.events.collect { event ->
@@ -177,10 +183,10 @@ fun PlanScreen(
                     }
                 }
                 KfPrimaryButton(
-                    text = if (state.collecting) "Собираю список" else "Собрать список",
-                    onClick = { showCollectDialog = true },
+                    text = if (state.previewLoading) "Считаю список" else "Собрать список",
+                    onClick = viewModel::buildPreview,
                     icon = R.drawable.ic_basket,
-                    loading = state.collecting,
+                    loading = state.previewLoading || state.applying,
                     enabled = state.plan?.entries?.isNotEmpty() == true,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -222,31 +228,16 @@ fun PlanScreen(
         )
     }
 
-    if (showCollectDialog) {
-        AlertDialog(
-            onDismissRequest = { showCollectDialog = false },
-            title = { Text("Собрать список") },
-            text = {
-                Text(
-                    "Блюда из плана добавятся в текущий список. " +
-                        "Одинаковые продукты сложатся, галочки сохранятся.",
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        showCollectDialog = false
-                        viewModel.collectList()
-                    },
-                ) {
-                    Text("Собрать", color = palette.accent)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showCollectDialog = false }) {
-                    Text("Отмена", color = palette.muted)
-                }
-            },
+    state.preview?.let { preview ->
+        CollectPreviewSheet(
+            preview = preview,
+            includeBase = state.includeBase,
+            keepChecked = state.keepChecked,
+            applying = state.applying,
+            onIncludeBaseChange = viewModel::setIncludeBase,
+            onKeepCheckedChange = viewModel::setKeepChecked,
+            onApply = viewModel::applyPreview,
+            onDismiss = viewModel::dismissPreview,
         )
     }
 }
@@ -349,6 +340,272 @@ private fun SummaryMetric(text: String) {
         fontWeight = FontWeight.Bold,
         color = palette.accentPress,
     )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun CollectPreviewSheet(
+    preview: ShoppingListPreview,
+    includeBase: Boolean,
+    keepChecked: Boolean,
+    applying: Boolean,
+    onIncludeBaseChange: (Boolean) -> Unit,
+    onKeepCheckedChange: (Boolean) -> Unit,
+    onApply: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val palette = LocalKfPalette.current
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = palette.background,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 28.dp),
+        ) {
+            Text(
+                text = "Собрать список",
+                style = MaterialTheme.typography.headlineMedium,
+                color = palette.ink,
+            )
+            Text(
+                text = buildString {
+                    append(QuantityFormatter.recipes(preview.recipeCount))
+                    if (includeBase) append(" · ${preview.baseCount} из базы")
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = palette.muted,
+            )
+            Spacer(Modifier.height(10.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                PreviewStat(
+                    value = "+${preview.addCount}",
+                    label = "добавим",
+                    color = palette.accent,
+                    background = palette.accentSoft,
+                )
+                PreviewStat(
+                    value = "~${preview.updateCount}",
+                    label = "обновим",
+                    color = palette.terracotta,
+                    background = palette.tagPeach,
+                )
+                PreviewStat(
+                    value = "−${preview.removeCount}",
+                    label = "уберём",
+                    color = palette.danger,
+                    background = Color(0xFFF7E9E8),
+                )
+            }
+            Spacer(Modifier.height(10.dp))
+            PreviewOption(
+                text = "Учесть базовую корзину",
+                checked = includeBase,
+                onCheckedChange = onIncludeBaseChange,
+            )
+            PreviewOption(
+                text = "Сохранить отметки «куплено»",
+                checked = keepChecked,
+                onCheckedChange = onKeepCheckedChange,
+            )
+            Spacer(Modifier.height(8.dp))
+
+            if (!preview.hasChanges) {
+                Text(
+                    text = "Список уже актуален",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = palette.muted,
+                    modifier = Modifier.padding(vertical = 14.dp),
+                )
+            } else {
+                LazyColumn(
+                    modifier = Modifier.heightIn(max = 270.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    if (preview.toAdd.isNotEmpty()) {
+                        item(key = "header-add") { PreviewSection("Добавим") }
+                        items(preview.toAdd, key = { "add-${it.name}-${it.unit}" }) { item ->
+                            PreviewItemRow(item = item, label = "Новое", color = palette.accent)
+                        }
+                    }
+                    if (preview.toUpdate.isNotEmpty()) {
+                        item(key = "header-update") { PreviewSection("Обновим") }
+                        items(preview.toUpdate, key = { "update-${it.existingId}" }) { item ->
+                            PreviewItemRow(item = item, label = "Обновится", color = palette.terracotta)
+                        }
+                    }
+                    if (preview.toRemove.isNotEmpty()) {
+                        item(key = "header-remove") { PreviewSection("Уберём") }
+                        items(preview.toRemove, key = { "remove-${it.id}" }) { item ->
+                            PreviewRemoveRow(item)
+                        }
+                    }
+                }
+            }
+
+            if (preview.missingRecipeCount > 0) {
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    text = "Не найдено рецептов: ${preview.missingRecipeCount}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = palette.danger,
+                )
+            }
+
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = "Получится ${QuantityFormatter.products(preview.totalCount)}",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = palette.ink,
+            )
+            Spacer(Modifier.height(8.dp))
+            if (preview.hasChanges) {
+                KfPrimaryButton(
+                    text = if (applying) {
+                        "Собираю список"
+                    } else {
+                        "Собрать ${QuantityFormatter.products(preview.totalCount)}"
+                    },
+                    onClick = onApply,
+                    icon = R.drawable.ic_basket,
+                    loading = applying,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            } else {
+                KfSecondaryButton(
+                    text = "Закрыть",
+                    onClick = onDismiss,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun PreviewStat(value: String, label: String, color: Color, background: Color) {
+    Surface(color = background, shape = RoundedCornerShape(10.dp)) {
+        Row(
+            modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = value,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.Bold,
+                color = color,
+            )
+            Spacer(Modifier.width(5.dp))
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                color = color.copy(alpha = 0.85f),
+            )
+        }
+    }
+}
+
+@Composable
+private fun PreviewOption(text: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    val palette = LocalKfPalette.current
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Checkbox(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            colors = CheckboxDefaults.colors(
+                checkedColor = palette.accent,
+                uncheckedColor = palette.borderStrong,
+                checkmarkColor = Color.White,
+            ),
+        )
+        Text(
+            text = text,
+            style = MaterialTheme.typography.bodyMedium,
+            color = palette.ink,
+        )
+    }
+}
+
+@Composable
+private fun PreviewSection(title: String) {
+    val palette = LocalKfPalette.current
+    Text(
+        text = title.uppercase(),
+        style = MaterialTheme.typography.labelSmall,
+        color = palette.muted,
+        modifier = Modifier.padding(top = 6.dp, bottom = 2.dp),
+    )
+}
+
+@Composable
+private fun PreviewItemRow(item: AggregatedItem, label: String, color: Color) {
+    val palette = LocalKfPalette.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = item.name,
+                style = MaterialTheme.typography.bodyMedium,
+                color = palette.ink,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = QuantityFormatter.format(item.qty, item.qtyMax, item.unit),
+                style = MaterialTheme.typography.labelSmall,
+                color = palette.muted,
+            )
+        }
+        KfTag(
+            text = label,
+            background = color.copy(alpha = 0.12f),
+            color = color,
+        )
+    }
+}
+
+@Composable
+private fun PreviewRemoveRow(item: ShoppingItem) {
+    val palette = LocalKfPalette.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = item.name,
+                style = MaterialTheme.typography.bodyMedium,
+                color = palette.muted,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = QuantityFormatter.format(item.qty, item.qtyMax, item.unit),
+                style = MaterialTheme.typography.labelSmall,
+                color = palette.muted2,
+            )
+        }
+        KfTag(
+            text = "Уберётся",
+            background = palette.danger.copy(alpha = 0.1f),
+            color = palette.danger,
+        )
+    }
 }
 
 @Composable

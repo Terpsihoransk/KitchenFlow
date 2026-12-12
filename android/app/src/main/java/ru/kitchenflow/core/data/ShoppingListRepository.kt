@@ -4,6 +4,7 @@ import kotlinx.coroutines.flow.Flow
 import ru.kitchenflow.core.domain.Category
 import ru.kitchenflow.core.domain.Recipe
 import ru.kitchenflow.core.domain.ShoppingList
+import ru.kitchenflow.core.domain.ShoppingListPreview
 import ru.kitchenflow.core.domain.Unit
 
 interface ShoppingListRepository {
@@ -13,4 +14,5 @@ interface ShoppingListRepository {
     suspend fun addItem(name: String, qty: Double?, unit: Unit, category: Category): Result<kotlin.Unit>
     suspend fun deleteItem(itemId: String): Result<kotlin.Unit>
     suspend fun addRecipe(recipe: Recipe, servings: Int): Result<Int>
+    suspend fun applyPreview(preview: ShoppingListPreview): Result<kotlin.Unit>
 }

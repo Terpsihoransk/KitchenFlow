@@ -26,8 +26,10 @@ import ru.kitchenflow.core.domain.Recipe
 import ru.kitchenflow.core.domain.ShoppingItem
 import ru.kitchenflow.core.domain.ShoppingList
 import ru.kitchenflow.core.domain.ShoppingListMerger
+import ru.kitchenflow.core.domain.ShoppingListPreview
 import ru.kitchenflow.core.domain.SourceType
 import ru.kitchenflow.core.domain.Unit
+import ru.kitchenflow.core.domain.toShoppingItem
 
 @Singleton
 class FirestoreShoppingListRepository @Inject constructor(
@@ -177,6 +179,69 @@ class FirestoreShoppingListRepository @Inject constructor(
             batch.update(listRef, mapOf("updatedAt" to now))
             batch.commit().await()
             merged.addedCount
+        }
+    }
+
+    override suspend fun applyPreview(preview: ShoppingListPreview): Result<kotlin.Unit> {
+        val db = firestore ?: return Result.failure(IllegalStateException("Firebase не настроен"))
+        val uid = currentUid() ?: return Result.failure(IllegalStateException("Нет пользователя"))
+        val currentListId = ensureList(db, uid)
+        return runCatching {
+            val listRef = db.collection(LISTS).document(currentListId)
+            val itemsRef = listRef.collection(ITEMS)
+            val now = Timestamp.now()
+            val batch = db.batch()
+
+            preview.toAdd.forEach { item ->
+                val shoppingItem = item.toShoppingItem(UUID.randomUUID().toString())
+                batch.set(
+                    itemsRef.document(shoppingItem.id),
+                    shoppingItem.toDto().toMap() + mapOf(
+                        "updatedAt" to now,
+                        "updatedBy" to uid,
+                    ),
+                )
+            }
+
+            preview.toUpdate.forEach { item ->
+                val id = item.existingId ?: return@forEach
+                val shoppingItem = item.toShoppingItem(id)
+                batch.update(
+                    itemsRef.document(id),
+                    mapOf(
+                        "name" to shoppingItem.name,
+                        "normalizedName" to shoppingItem.normalizedName,
+                        "qty" to shoppingItem.qty,
+                        "qtyMax" to shoppingItem.qtyMax,
+                        "unit" to shoppingItem.unit.name,
+                        "checked" to shoppingItem.checked,
+                        "checkedBy" to shoppingItem.checkedBy,
+                        "note" to shoppingItem.note,
+                        "category" to shoppingItem.category.name,
+                        "sources" to shoppingItem.sources.map { it.toDto().toMap() },
+                        "updatedAt" to now,
+                        "updatedBy" to uid,
+                    ),
+                )
+            }
+
+            preview.toRemove.forEach { item ->
+                batch.update(
+                    itemsRef.document(item.id),
+                    mapOf(
+                        "deleted" to true,
+                        "removedByUser" to true,
+                        "updatedAt" to now,
+                        "updatedBy" to uid,
+                    ),
+                )
+            }
+
+            if (preview.hasChanges) {
+                batch.update(listRef, mapOf("updatedAt" to now))
+                batch.commit().await()
+            }
+            kotlin.Unit
         }
     }
 
