@@ -4,6 +4,7 @@ import android.content.Context
 import com.google.firebase.FirebaseApp
 import com.google.firebase.Timestamp
 import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.ListenerRegistration
@@ -23,6 +24,7 @@ import kotlinx.coroutines.tasks.await
 import ru.kitchenflow.core.data.MembershipSignal
 import ru.kitchenflow.core.data.SharingRepository
 import ru.kitchenflow.core.domain.Member
+import ru.kitchenflow.core.domain.PendingInvite
 import ru.kitchenflow.core.domain.ShareEntityType
 import ru.kitchenflow.core.domain.ShareRole
 import ru.kitchenflow.core.domain.looksLikeEmail
@@ -119,75 +121,134 @@ class FirestoreSharingRepository @Inject constructor(
         }
     }
 
-    override suspend fun acceptPendingInvites(): Result<Int> {
-        val db = firestore ?: return Result.success(0)
-        val email = currentEmail() ?: return Result.success(0)
-        val uid = currentUid() ?: return Result.success(0)
-        return runCatching {
-            val pending = db.collection(INVITES)
-                .whereEqualTo("toEmailLower", email)
-                .whereEqualTo("status", "PENDING")
-                .get()
-                .await()
-                .documents
-            if (pending.isEmpty()) return@runCatching 0
-
-            var accepted = 0
-            pending.forEach { invite ->
-                val entityType = invite.getString("entityType")
-                    ?.let { runCatching { ShareEntityType.valueOf(it) }.getOrNull() }
-                    ?: return@forEach
-                val entityId = invite.getString("entityId") ?: return@forEach
-                val role = invite.getString("role") ?: "viewer"
-                val fromUid = invite.getString("fromUid")
-                val entityRef = db.collection(collection(entityType)).document(entityId)
-                val entity = entityRef.get().await()
-                if (!entity.exists()) return@forEach
-
-                val members = (entity.get("memberUids") as? List<*>)
-                    ?.filterIsInstance<String>()
-                    .orEmpty()
-                val profiles = entity.get("memberProfiles") as? Map<*, *>
-                val now = Timestamp.now()
-                val batch = db.batch()
-                if (uid !in members) {
-                    val updates = mutableMapOf<String, Any?>(
-                        "memberUids" to FieldValue.arrayUnion(uid),
-                        "roles.$uid" to role,
-                        "updatedAt" to now,
-                    )
-                    if (profiles?.containsKey(uid) != true) {
-                        updates["memberProfiles.$uid"] = mapOf(
-                            "email" to email,
-                            "displayName" to displayName(),
-                        )
-                    }
-                    if (fromUid != null && profiles?.containsKey(fromUid) != true) {
-                        updates["memberProfiles.$fromUid"] = mapOf(
-                            "email" to invite.getString("fromEmail"),
-                            "displayName" to invite.getString("fromName"),
-                        )
-                    }
-                    batch.update(entityRef, updates)
+    override fun observePendingInvites(): Flow<List<PendingInvite>> = callbackFlow {
+        val db = firestore
+        val email = currentEmail()
+        if (db == null || email == null) {
+            trySend(emptyList())
+            close()
+            return@callbackFlow
+        }
+        val registration: ListenerRegistration = db.collection(INVITES)
+            .whereEqualTo("toEmailLower", email)
+            .whereEqualTo("status", "PENDING")
+            .orderBy("createdAt", Query.Direction.ASCENDING)
+            .addSnapshotListener { snapshot, error ->
+                if (error != null) {
+                    close(error)
+                    return@addSnapshotListener
                 }
-                batch.update(
-                    invite.reference,
-                    mapOf(
-                        "status" to "ACCEPTED",
-                        "toUid" to uid,
-                        "updatedAt" to now,
-                    ),
-                )
-                batch.commit().await()
-                accepted++
+                trySend(snapshot?.documents?.mapNotNull { it.toPendingInvite() }.orEmpty())
             }
-            if (accepted > 0) membershipSignal.notifyChanged()
-            accepted
-        }.recoverCatching { error ->
+        awaitClose { registration.remove() }
+    }
+
+    override suspend fun acceptInvite(inviteId: String): Result<Unit> {
+        val db = firestore ?: return Result.failure(IllegalStateException("Firebase не настроен"))
+        val email = currentEmail() ?: return Result.failure(IllegalStateException("Нет пользователя"))
+        val uid = currentUid() ?: return Result.failure(IllegalStateException("Нет пользователя"))
+        val result = runCatching {
+            val inviteRef = db.collection(INVITES).document(inviteId)
+            val invite = inviteRef.get().await()
+            if (!invite.exists()) throw IllegalStateException("Приглашение не найдено")
+            if (invite.getString("toEmailLower") != email) {
+                throw IllegalStateException("Приглашение отправлено на другой адрес")
+            }
+            if (invite.getString("status") != "PENDING") {
+                throw IllegalStateException("Приглашение уже обработано")
+            }
+            val entityType = invite.getString("entityType")
+                ?.let { runCatching { ShareEntityType.valueOf(it) }.getOrNull() }
+                ?: throw IllegalStateException("Неизвестный тип списка")
+            val entityId = invite.getString("entityId")
+                ?: throw IllegalStateException("Список не найден")
+            val role = invite.getString("role") ?: "viewer"
+            val fromUid = invite.getString("fromUid")
+            val entityRef = db.collection(collection(entityType)).document(entityId)
+            val entity = entityRef.get().await()
+            if (!entity.exists()) throw IllegalStateException("Список больше не доступен")
+
+            val members = (entity.get("memberUids") as? List<*>)
+                ?.filterIsInstance<String>()
+                .orEmpty()
+            val profiles = entity.get("memberProfiles") as? Map<*, *>
+            val now = Timestamp.now()
+            val batch = db.batch()
+            if (uid !in members) {
+                val updates = mutableMapOf<String, Any?>(
+                    "memberUids" to FieldValue.arrayUnion(uid),
+                    "roles.$uid" to role,
+                    "updatedAt" to now,
+                )
+                if (profiles?.containsKey(uid) != true) {
+                    updates["memberProfiles.$uid"] = mapOf(
+                        "email" to email,
+                        "displayName" to displayName(),
+                    )
+                }
+                if (fromUid != null && profiles?.containsKey(fromUid) != true) {
+                    updates["memberProfiles.$fromUid"] = mapOf(
+                        "email" to invite.getString("fromEmail"),
+                        "displayName" to invite.getString("fromName"),
+                    )
+                }
+                batch.update(entityRef, updates)
+            }
+            batch.update(
+                inviteRef,
+                mapOf(
+                    "status" to "ACCEPTED",
+                    "toUid" to uid,
+                    "updatedAt" to now,
+                ),
+            )
+            batch.commit().await()
+            Unit
+        }
+        if (result.isSuccess) membershipSignal.notifyChanged()
+        return result.recoverCatching { error ->
             throw IllegalStateException(
                 error.message?.takeIf { it.isNotBlank() } ?: "Не удалось принять приглашение",
             )
         }
+    }
+
+    override suspend fun declineInvite(inviteId: String): Result<Unit> {
+        val db = firestore ?: return Result.failure(IllegalStateException("Firebase не настроен"))
+        return runCatching {
+            db.collection(INVITES).document(inviteId)
+                .update(
+                    mapOf(
+                        "status" to "DECLINED",
+                        "updatedAt" to Timestamp.now(),
+                    ),
+                )
+                .await()
+            Unit
+        }.recoverCatching { error ->
+            throw IllegalStateException(
+                error.message?.takeIf { it.isNotBlank() } ?: "Не удалось отклонить приглашение",
+            )
+        }
+    }
+
+    private fun DocumentSnapshot.toPendingInvite(): PendingInvite? {
+        val entityType = getString("entityType")
+            ?.let { runCatching { ShareEntityType.valueOf(it) }.getOrNull() }
+            ?: return null
+        val entityId = getString("entityId") ?: return null
+        val role = getString("role")
+            ?.let { runCatching { ShareRole.valueOf(it.uppercase()) }.getOrNull() }
+            ?: ShareRole.VIEWER
+        return PendingInvite(
+            id = id,
+            entityType = entityType,
+            entityId = entityId,
+            fromName = getString("fromName"),
+            fromEmail = getString("fromEmail"),
+            role = role,
+            createdAt = getTimestamp("createdAt")?.toDate()?.toInstant(),
+        )
     }
 
     private fun observeEntity(

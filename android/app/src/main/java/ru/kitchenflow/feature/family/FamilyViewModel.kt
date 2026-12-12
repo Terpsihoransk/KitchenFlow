@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import ru.kitchenflow.core.data.SharingRepository
 import ru.kitchenflow.core.domain.Member
+import ru.kitchenflow.core.domain.PendingInvite
 import ru.kitchenflow.core.domain.ShareEntityType
 import ru.kitchenflow.core.domain.ShareRole
 import ru.kitchenflow.core.domain.looksLikeEmail
@@ -24,6 +25,14 @@ class FamilyViewModel @Inject constructor(
 
     val members: StateFlow<List<Member>> = sharingRepository
         .observeMembers(ShareEntityType.LIST)
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = emptyList(),
+        )
+
+    val pendingInvites: StateFlow<List<PendingInvite>> = sharingRepository
+        .observePendingInvites()
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5_000),
@@ -49,16 +58,22 @@ class FamilyViewModel @Inject constructor(
         }
     }
 
-    fun acceptInvites() {
+    fun acceptInvite(inviteId: String) {
         viewModelScope.launch {
-            sharingRepository.acceptPendingInvites()
-                .onSuccess { count ->
-                    if (count > 0) {
-                        _events.send("Вы присоединились к общему списку")
-                    }
-                }
+            sharingRepository.acceptInvite(inviteId)
+                .onSuccess { _events.send("Вы присоединились к общему списку") }
                 .onFailure { error ->
                     _events.send(error.message ?: "Не удалось принять приглашение")
+                }
+        }
+    }
+
+    fun declineInvite(inviteId: String) {
+        viewModelScope.launch {
+            sharingRepository.declineInvite(inviteId)
+                .onSuccess { _events.send("Приглашение отклонено") }
+                .onFailure { error ->
+                    _events.send(error.message ?: "Не удалось отклонить приглашение")
                 }
         }
     }
