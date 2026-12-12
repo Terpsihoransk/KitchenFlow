@@ -37,6 +37,7 @@ Android-приложение для планирования покупок на
 | [`docs/SPRINT-4.md`](docs/SPRINT-4.md) | Sprint 4: план на неделю, слоты, выбор рецепта, сборка списка |
 | [`docs/SPRINT-5.md`](docs/SPRINT-5.md) | Sprint 5: агрегация, предпросмотр сборки, запись после подтверждения |
 | [`docs/SPRINT-6.md`](docs/SPRINT-6.md) | Sprint 6: семья, приглашения по email, роли, база и правила Firestore |
+| [`docs/NEXT.md`](docs/NEXT.md) | Дальнейшие шаги: живой статус синхронизации, проверки, публикация, P2 |
 | [`docs/BUILD.md`](docs/BUILD.md) | Сборка, Firebase, эмуляторы, демо-режим |
 | [`docs/RELEASE.md`](docs/RELEASE.md) | Релизная подпись, отпечаток ключа, сборка и установка APK |
 | [`docs/PRIVACY.md`](docs/PRIVACY.md) | Политика конфиденциальности: данные, хранение, удаление |
@@ -108,15 +109,16 @@ Android-приложение для планирования покупок на
 - Hilt, Coroutines, Flow
 - Credential Manager + Firebase Auth
 - Cloud Firestore
-- Firebase Storage + Coil 3
 - DataStore, kotlinx-datetime, kotlinx.serialization
-- JUnit4, Truth, Turbine, MockK, Robolectric, Compose UI Test, Firebase Emulator
+- JUnit4, Compose UI Test, Firebase Emulator (rules-tests)
 
-## Что нужно подтвердить
+## Решения по v1
 
-1. **Шеринг.** Нужен совместный чек-лист в реальном времени или достаточно отправить копию списка? От этого зависит выбор бэкенда.
-2. **Бэкенд.** Firebase или свой Spring Boot + Postgres? Firebase быстрее; свой сервер даёт контроль и не зависит от Google.
-3. **Публикация.** Google Play или личная установка? Влияет на OAuth, политику конфиденциальности и подпись.
-4. **Импорт рецептов по ссылке** — в v1 или позже?
-5. **Частота базовой корзины** — простой переключатель «добавлять всегда» или неделя/две/месяц?
-6. **Цены и бюджет** — нужны или нет?
+1. **Шеринг** — совместный чек-лист в реальном времени, общие списки, база и план.
+2. **Бэкенд** — Firebase Auth + Firestore + правила Firestore, без Cloud Functions.
+3. **Публикация** — пока личная установка; Google Play потребует публичную политику конфиденциальности и Data Safety.
+4. **Импорт рецептов по ссылке, цены, бюджет, фото, тёмная тема** — после v1.
+5. **Анонимный режим** — только посмотреть приложение; данные и шеринг требуют Google-входа.
+6. **Приглашения** — по email; deep links отложены.
+
+Дальнейшие шаги: [`docs/NEXT.md`](docs/NEXT.md).
