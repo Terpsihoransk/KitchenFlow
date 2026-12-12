@@ -22,4 +22,13 @@ class RecipeDtoTest {
             ru.kitchenflow.core.domain.QuantityFormatter.format(it.qty, it.qtyMax, it.unit)
         })
     }
+
+    @Test
+    fun `roles are written to the recipe map`() {
+        val source = DemoRecipes.all.first()
+        val roles = mapOf(source.ownerUid to "owner")
+        val map = source.toDto().copy(roles = roles).toMap()
+
+        assertEquals(roles, map["roles"])
+    }
 }

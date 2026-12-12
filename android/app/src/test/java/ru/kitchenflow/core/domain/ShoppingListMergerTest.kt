@@ -9,6 +9,34 @@ class ShoppingListMergerTest {
     private val pasta = DemoRecipes.all.first { it.id == "demo-pasta" }
 
     @Test
+    fun `merging a range with a plain quantity sums both bounds`() {
+        val existing = ShoppingItem(
+            id = "cheese",
+            name = "Сыр",
+            qty = 2.0,
+            qtyMax = 3.0,
+            unit = Unit.GRAM,
+            sources = emptyList(),
+        )
+        val recipe = pasta.copy(
+            ingredients = listOf(
+                Ingredient(
+                    id = "cheese-5",
+                    name = "Сыр",
+                    qty = 5.0,
+                    unit = Unit.GRAM,
+                ),
+            ),
+        )
+
+        val result = ShoppingListMerger.addRecipe(listOf(existing), recipe, recipe.servings)
+        val cheese = result.items.first { it.id == "cheese" }
+
+        assertEquals(7.0, cheese.qty ?: 0.0, 0.001)
+        assertEquals(8.0, cheese.qtyMax ?: 0.0, 0.001)
+    }
+
+    @Test
     fun `adding a recipe merges matching rows and keeps their checkpoint`() {
         val existing = ShoppingItem(
             id = "spaghetti",

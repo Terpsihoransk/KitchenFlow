@@ -35,8 +35,8 @@ android {
         applicationId = "ru.kitchenflow"
         minSdk = 26
         targetSdk = 37
-        versionCode = 3
-        versionName = "0.9.1"
+        versionCode = 4
+        versionName = "0.9.2"
 
         buildConfigField("String", "WEB_CLIENT_ID", "\"$webClientId\"")
     }
