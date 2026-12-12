@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.tasks.await
+import ru.kitchenflow.core.data.ActiveListStore
 import ru.kitchenflow.core.data.MembershipSignal
 import ru.kitchenflow.core.data.SharingRepository
 import ru.kitchenflow.core.domain.Member
@@ -33,6 +34,7 @@ import ru.kitchenflow.core.domain.looksLikeEmail
 class FirestoreSharingRepository @Inject constructor(
     @ApplicationContext context: Context,
     private val membershipSignal: MembershipSignal,
+    private val activeListStore: ActiveListStore,
 ) : SharingRepository {
 
     private val firestore: FirebaseFirestore? by lazy {
@@ -147,6 +149,7 @@ class FirestoreSharingRepository @Inject constructor(
         val db = firestore ?: return Result.failure(IllegalStateException("Firebase не настроен"))
         val email = currentEmail() ?: return Result.failure(IllegalStateException("Нет пользователя"))
         val uid = currentUid() ?: return Result.failure(IllegalStateException("Нет пользователя"))
+        var joinedListId: String? = null
         val result = runCatching {
             val inviteRef = db.collection(INVITES).document(inviteId)
             val invite = inviteRef.get().await()
@@ -203,9 +206,13 @@ class FirestoreSharingRepository @Inject constructor(
                 ),
             )
             batch.commit().await()
+            if (entityType == ShareEntityType.LIST) joinedListId = entityId
             Unit
         }
-        if (result.isSuccess) membershipSignal.notifyChanged()
+        if (result.isSuccess) {
+            joinedListId?.let { activeListStore.set(uid, it) }
+            membershipSignal.notifyChanged()
+        }
         return result.recoverCatching { error ->
             throw IllegalStateException(
                 error.message?.takeIf { it.isNotBlank() } ?: "Не удалось принять приглашение",
