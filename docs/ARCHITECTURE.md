@@ -72,8 +72,8 @@ Android-приложение для планирования покупок на
 └───────────┬──────────────┘  └───────────────────────┘
             │
 ┌───────────▼──────────────────────────────────────────┐
-│ Cloud Functions: приглашения, членство, удаление     │
-│ аккаунта, письма. Storage: фото рецептов.            │
+│ Правила Firestore: членство через приглашения.        │
+│ Storage: фото рецептов.                               │
 └──────────────────────────────────────────────────────┘
 ```
 
@@ -84,7 +84,7 @@ Android-приложение для планирования покупок на
 | 1 | **Local-first через Firestore persistent cache, без Room в v1** | Firestore уже хранит кэш, очередь офлайн-записей и отдаёт данные слушателям. Room добавил бы второй источник истины и двусторонний sync — главный источник багов. |
 | 2 | **Каждый пункт списка — отдельный документ** | Два человека отмечают разные продукты — конфликтов нет. Правка одного пункта не перезаписывает весь список. |
 | 3 | **Источники продукта хранятся снапшотом в пункте** | Тег «Борщ» остаётся, даже если рецепт переименовали, удалили или закрыли доступ. Список не ломается. |
-| 4 | **Членство меняет только Cloud Function** | Клиент не может дописать себя в `memberUids`. Правила Firestore запрещают менять состав участников и роли. |
+| 4 | **Членство меняется через правила приглашений** | Клиент не может дописать произвольного uid в `memberUids`: правила разрешают только самовступление по действующему приглашению на свой email и только с выданной ролью. Состав участников иначе не меняется. |
 | 5 | **Доменные модели отдельно от DTO Firestore** | Firestore-модели зависят от SDK и reflection; домен — чистый Kotlin, его тестируем без эмулятора. |
 | 6 | **Один Gradle-модуль на старте, package-by-feature** | Для соло-разработки multi-module замедляет старт. Разделение на `:core:*` и `:feature:*` — когда сборка станет мешать. |
 | 7 | **Русский язык первый, строки в `strings.xml`, plurals** | «1 продукт / 2 продукта / 5 продуктов», «шт / г / кг» — через ресурсы, не склейку. |
@@ -112,7 +112,7 @@ Android-приложение для планирования покупок на
 | Вход | Credential Manager + Google ID | `androidx.credentials:1.6.0`, `credentials-play-services-auth`, `googleid:1.1.0` |
 | Аккаунт | Firebase Auth | `firebase-auth` (BoM) |
 | Данные | Cloud Firestore, persistent cache | `firebase-firestore` (BoM) |
-| Функции | Cloud Functions for Firebase | TypeScript, `firebase-functions`, `firebase-admin` |
+| Приглашения | Firestore rules + коллекция `invites` | без Cloud Functions, работает на Spark |
 | Фото | Firebase Storage + Coil 3 | `firebase-storage`, `io.coil-kt.coil3:coil-compose` |
 | Настройки | DataStore Preferences | `androidx.datastore:datastore-preferences:1.2.1` |
 | Даты | kotlinx-datetime | `org.jetbrains.kotlinx:kotlinx-datetime` |
@@ -163,7 +163,7 @@ collection("recipes")
     .orderBy("updatedAt", Query.Direction.DESCENDING)
 ```
 
-`roles` и `memberProfiles` — для прав и аватарок в шапке списка. В Firestore роли лежат строками `owner / editor / viewer`, не именами Kotlin-enum. Клиент их не меняет: состав участников обновляет Cloud Function.
+`roles` и `memberProfiles` — для прав и аватарок в шапке списка. В Firestore роли лежат строками `owner / editor / viewer`, не именами Kotlin-enum. Клиент их не меняет произвольно: состав участников растёт только самовступлением по приглашению, правила проверяют email, роль и срок.
 
 В каждом документе, который можно расшарить, лежат общие поля из `Shareable`, включая `memberProfiles`. В сниппетах ниже часть служебных полей опущена, чтобы не повторять их шесть раз.
 
@@ -354,19 +354,19 @@ data class PlanEntry(
 
 ```kotlin
 data class Invite(
-    val id: String,
+    val id: String,                    // <ENTITY>_<entityId>_<email>
     val entityType: EntityType,        // LIST / RECIPE / BASE / PLAN
     val entityId: String,
-    val entityTitle: String,
     val fromUid: String,
     val fromName: String,
+    val fromEmail: String,
     val toEmailLower: String,
-    val toUid: String?,                // null, пока человек не зарегистрирован
+    val toUid: String?,                // null до принятия
     val role: Role,                    // editor / viewer
-    val status: InviteStatus,          // PENDING / ACCEPTED / DECLINED / REVOKED
-    val code: String,                  // 128 бит, для ссылки
+    val status: InviteStatus,          // PENDING / ACCEPTED
     val createdAt: Instant,
-    val expiresAt: Instant,
+    val updatedAt: Instant,
+    val expiresAt: Instant,            // 14 дней
 )
 ```
 
@@ -497,36 +497,28 @@ fun buildDraft(
 
 ### Флоу приглашения
 
-1. Владелец открывает «Поделиться», выбирает контакт или вводит email, роль.
-2. Клиент вызывает callable-функцию `createInvite`.
-3. Функция проверяет, что вызывающий — владелец, ищет пользователя по email через Admin SDK, создаёт `invites/{id}` с кодом и сроком 14 дней.
-4. Приглашение появляется у получателя в приложении: запрос по `toUid` или `toEmailLower`. Дополнительно можно отправить письмо и push, но для MVP хватает in-app списка и ссылки.
-5. Получатель нажимает «Принять». Функция `acceptInvite` в транзакции:
-   - проверяет email/uid и статус;
-   - добавляет uid в `memberUids`, роль в `roles`, профиль в `memberProfiles`;
-   - ставит `status = ACCEPTED`;
-   - добавляет обе стороны в контакты;
-   - пишет уведомление владельцу.
+1. Владелец или редактор открывает «Семья» → «Пригласить», вводит email и роль.
+2. Клиент пишет `invites/<ENTITY>_<entityId>_<email>` со статусом `PENDING`, профилем отправителя и сроком 14 дней. Правила разрешают запись только участнику с ролью `owner` или `editor` этой сущности.
+3. Приглашённый входит тем же Google-аккаунтом. При старте приложение ищет приглашения по `toEmailLower` и `status = PENDING`.
+4. Принятие — batch: `memberUids` получает uid, `roles.<uid>` — выданную роль, `memberProfiles` — профили приглашённого и отправителя, приглашение переходит в `ACCEPTED`. Правила проверяют, что uid совпадает с `request.auth.uid`, роль не выше выданной и остальные участники не тронуты.
+5. `MembershipSignal` перезапускает слушатели списка и участников — новый список появляется без перезапуска приложения.
 6. Владелец видит нового участника через snapshot listener.
 
-### Почему членство меняет функция, а не клиент
+### Почему членство меняют правила, а не функция
 
-Правила Firestore не умеют надёжно отличать «владелец добавил участника» от «редактор дописал себя». Проще запретить клиентам менять `memberUids` и `roles` вообще, а все операции с составом участников проводить через Admin SDK. Это стоит один вызов функции на приглашение — немного.
+Cloud Functions требуют тариф Blaze. Правила Firestore могут сами проверить приглашение по детерминированному id и разрешить ровно одну операцию: добавить себя с выданной ролью. Всё остальное — смена состава, роли другого участника, чужое приглашение — запрещено. Тесты на эмуляторе покрывают каждую роль и негативные сценарии.
 
 ### Ссылка-приглашение
 
-`https://kitchenflow.app/i/{code}` + App Links. Если приложение не установлено — веб-страница с текстом «Откройте ссылку на телефоне» и кнопкой в Google Play. Для отладки — `kitchenflow://invite/{code}`.
+В MVP ссылки нет: приглашение привязано к email. Deep link `kitchenflow://invite/{code}` и веб-страница — в P1, вместе с письмом и push.
 
 ### Если приглашённого нет в Firebase Auth
 
-`toUid = null`, приглашение лежит по email. При первом входе человека с этим email функция `onUserCreate` находит pending-приглашения, проставляет `toUid`, и они появляются в списке. Письмо можно не отправлять: владелец копирует ссылку и отправляет в мессенджере.
+Приглашение всё равно создаётся: `toUid = null`, адресат определяется по email. Когда человек впервые войдёт с этим email, приложение найдёт приглашение и применит его. Ни письма, ни фоновой функции для этого не нужно.
 
 ### Удаление участника и выход
 
-- Владелец может убрать редактора или читателя. Удалённый теряет доступ сразу; его снапшоты в старых списках остаются.
-- Участник может выйти сам.
-- Владелец не может выйти, не передав владение: иначе список останется без администратора.
-- При удалении аккаунта функция `deleteAccount` удаляет личные сущности. Общие — передаёт самому старому участнику или удаляет после предупреждения.
+- Удаление участника, выход из общего списка и передача владения — в следующем шаге. Сейчас правила разрешают только добавление по приглашению.
 
 ---
 
@@ -589,7 +581,8 @@ service cloud.firestore {
       allow create: if signedIn()
         && request.resource.data.ownerUid == request.auth.uid
         && request.resource.data.memberUids == [request.auth.uid];
-      allow update: if canEdit(resource.data) && membershipUntouched();
+      allow update: if (canEdit(resource.data) && membershipUntouched())
+        || selfJoin('LIST', listId);
       allow delete: if isOwner(resource.data);
 
       match /items/{itemId} {
@@ -603,15 +596,26 @@ service cloud.firestore {
     }
 
     match /invites/{inviteId} {
-      allow read: if signedIn() && (
-        resource.data.toUid == request.auth.uid ||
-        resource.data.toEmailLower == request.auth.token.email
-      );
-      allow write: if false; // только Cloud Functions
+      allow read: if hasEmail() && resource.data.toEmailLower == emailLower();
+      allow create: if signedIn()
+        && request.resource.data.fromUid == request.auth.uid
+        && request.resource.data.status == 'PENDING'
+        && inviteId == request.resource.data.entityType + '_'
+          + request.resource.data.entityId + '_' + request.resource.data.toEmailLower
+        && canInvite(request.resource.data.entityType, request.resource.data.entityId);
+      allow update: if hasEmail()
+        && resource.data.toEmailLower == emailLower()
+        && resource.data.status == 'PENDING'
+        && request.resource.data.status == 'ACCEPTED'
+        && request.resource.data.diff(resource.data).affectedKeys()
+             .hasOnly(['status', 'toUid', 'updatedAt']);
+      allow delete: if signedIn() && resource.data.fromUid == request.auth.uid;
     }
   }
 }
 ```
+
+`selfJoin()` проверяет приглашение по id `<ENTITY>_<entityId>_<email>`: статус `PENDING`, срок, тип и id сущности, а затем — что меняются только `memberUids` (+1), `roles` (+1 ключ с выданной ролью) и `memberProfiles` (+uid и профиль отправителя). Всё остальное правило запрещает.
 
 `baseBaskets` и `plans` получают такие же правила; вложенные `items` и `entries` проверяют родителя через `get()`. `get()` в правилах стоит дополнительное чтение. Для пунктов списка это приемлемо: список открыт, пунктов десятки. Если начнёт бить по квоте — денормализовать `memberUids` в пункт и проверять без `get()`.
 
@@ -718,7 +722,7 @@ app/src/main/java/ru/kitchenflow/
 | 4. Список | создание, ручное добавление, чекпоинты, удаление, группировка, теги | 5 |
 | 5. Сборка | единицы, нормализация, агрегация, предпросмотр, batch | 6 |
 | 6. План | неделя/две, слоты, выбор рецептов, порции, связь со сборкой | 4 |
-| 7. Шеринг | контакты, приглашения, роли, accept, deep link, правила, функции | 7 |
+| 7. Шеринг | приглашения по email, роли, автопринятие, правила и тесты | 7 |
 | 8. Офлайн и полировка | баннер, пустые состояния, ошибки, доступность, фото | 4 |
 | 9. Тесты и релиз | unit, эмулятор Firestore, два устройства, APK | 4 |
 

@@ -47,7 +47,6 @@ play-services-auth = { module = "com.google.android.gms:play-services-auth", ver
 firebase-bom = { module = "com.google.firebase:firebase-bom", version.ref = "firebaseBom" }
 firebase-auth = { module = "com.google.firebase:firebase-auth" }
 firebase-firestore = { module = "com.google.firebase:firebase-firestore" }
-firebase-functions = { module = "com.google.firebase:firebase-functions" }
 
 coroutines-play-services = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-play-services", version.ref = "coroutinesPlay" }
 datastore-preferences = { module = "androidx.datastore:datastore-preferences", version.ref = "datastore" }

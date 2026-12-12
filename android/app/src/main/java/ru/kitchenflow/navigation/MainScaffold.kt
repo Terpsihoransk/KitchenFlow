@@ -188,6 +188,7 @@ fun MainScaffold(
                         account = account,
                         isDemo = isDemo,
                         onSignOut = onSignOut,
+                        onSoon = onSoon,
                     )
                 }
             }

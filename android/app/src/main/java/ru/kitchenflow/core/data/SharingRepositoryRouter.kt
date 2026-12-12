@@ -1,0 +1,58 @@
+package ru.kitchenflow.core.data
+
+import javax.inject.Inject
+import javax.inject.Singleton
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
+import ru.kitchenflow.core.auth.AuthRepository
+import ru.kitchenflow.core.data.demo.DemoSharingRepository
+import ru.kitchenflow.core.data.firestore.FirestoreSharingRepository
+import ru.kitchenflow.core.domain.Member
+import ru.kitchenflow.core.domain.ShareEntityType
+import ru.kitchenflow.core.domain.ShareRole
+
+@Singleton
+class SharingRepositoryRouter @Inject constructor(
+    private val firestore: FirestoreSharingRepository,
+    private val demo: DemoSharingRepository,
+    private val authRepository: AuthRepository,
+) : SharingRepository {
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val useFirestore: Flow<Boolean> = authRepository.account
+        .map { it != null && firestore.isAvailable }
+        .distinctUntilChanged()
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    override fun observeMembers(entityType: ShareEntityType): Flow<List<Member>> =
+        useFirestore.flatMapLatest { useRemote ->
+            if (useRemote) {
+                firestore.observeMembers(entityType).catch { emit(emptyList()) }
+            } else {
+                demo.observeMembers(entityType)
+            }
+        }
+
+    override suspend fun invite(
+        entityType: ShareEntityType,
+        email: String,
+        role: ShareRole,
+    ): Result<Unit> =
+        if (useFirestore.first()) {
+            firestore.invite(entityType, email, role)
+        } else {
+            demo.invite(entityType, email, role)
+        }
+
+    override suspend fun acceptPendingInvites(): Result<Int> =
+        if (useFirestore.first()) {
+            firestore.acceptPendingInvites()
+        } else {
+            demo.acceptPendingInvites()
+        }
+}

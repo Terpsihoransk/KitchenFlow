@@ -36,6 +36,7 @@ Android-приложение для планирования покупок на
 | [`docs/SPRINT-3.md`](docs/SPRINT-3.md) | Sprint 3: Firestore-слой для базы и списка, роутеры, слияние рецептов |
 | [`docs/SPRINT-4.md`](docs/SPRINT-4.md) | Sprint 4: план на неделю, слоты, выбор рецепта, сборка списка |
 | [`docs/SPRINT-5.md`](docs/SPRINT-5.md) | Sprint 5: агрегация, предпросмотр сборки, запись после подтверждения |
+| [`docs/SPRINT-6.md`](docs/SPRINT-6.md) | Sprint 6: семья, приглашения по email, роли и правила Firestore |
 | [`docs/BUILD.md`](docs/BUILD.md) | Сборка, Firebase, эмуляторы, демо-режим |
 | [`docs/FIREBASE-SETUP.md`](docs/FIREBASE-SETUP.md) | Пошаговое подключение Firebase: проект, OAuth, Firestore, офлайн и два устройства |
 | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | Архитектура, Firestore, модель данных, агрегация единиц, шеринг, безопасность, этапы |
@@ -55,7 +56,7 @@ Android-приложение для планирования покупок на
 
 Ориентир: P0 (MVP для семьи) — около 53 рабочих дней, релиз с полировкой и бетой — около 82 рабочих дней full-time. Детали и задачи: [`PLAN.md`](docs/PLAN.md), [`BACKLOG.md`](docs/BACKLOG.md).
 
-**Статус:** Sprint 0 — каркас, Sprint 1 — рецепты, Sprint 2 — покупки и база, Sprint 3 — Firestore-слой, Sprint 4 — план на неделю, Sprint 5 — агрегация и предпросмотр сборки. Debug APK 28,2 МБ, unit-тесты 35/35. Демо-путь проверен на эмуляторе Pixel 6; живой Firebase ждёт `google-services.json`. Отчёты: [`SPRINT-0.md`](docs/SPRINT-0.md), [`SPRINT-1.md`](docs/SPRINT-1.md), [`SPRINT-2.md`](docs/SPRINT-2.md), [`SPRINT-3.md`](docs/SPRINT-3.md), [`SPRINT-4.md`](docs/SPRINT-4.md), [`SPRINT-5.md`](docs/SPRINT-5.md).
+**Статус:** Sprint 0 — каркас, Sprint 1 — рецепты, Sprint 2 — покупки и база, Sprint 3 — Firestore-слой, Sprint 4 — план на неделю, Sprint 5 — агрегация и предпросмотр сборки, Sprint 6 — семья и приглашения. Debug APK 26,2 МБ, unit-тесты 42/42. Firebase подключён: Google-вход, Firestore, офлайн-кэш, два устройства и приглашения проверены на реальном проекте `kitchenflow-1dca3`. Отчёты: [`SPRINT-0.md`](docs/SPRINT-0.md), [`SPRINT-1.md`](docs/SPRINT-1.md), [`SPRINT-2.md`](docs/SPRINT-2.md), [`SPRINT-3.md`](docs/SPRINT-3.md), [`SPRINT-4.md`](docs/SPRINT-4.md), [`SPRINT-5.md`](docs/SPRINT-5.md), [`SPRINT-6.md`](docs/SPRINT-6.md).
 
 ## Мокап
 
@@ -104,7 +105,7 @@ Android-приложение для планирования покупок на
 - Compose BOM 2026.04.01, Material 3, Navigation Compose
 - Hilt, Coroutines, Flow
 - Credential Manager + Firebase Auth
-- Cloud Firestore, Cloud Functions (TypeScript)
+- Cloud Firestore
 - Firebase Storage + Coil 3
 - DataStore, kotlinx-datetime, kotlinx.serialization
 - JUnit4, Truth, Turbine, MockK, Robolectric, Compose UI Test, Firebase Emulator

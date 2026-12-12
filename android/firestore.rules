@@ -6,6 +6,14 @@ service cloud.firestore {
       return request.auth != null;
     }
 
+    function hasEmail() {
+      return signedIn() && 'email' in request.auth.token;
+    }
+
+    function emailLower() {
+      return request.auth.token.email.lower();
+    }
+
     function isMember(data) {
       return signedIn() && request.auth.uid in data.memberUids;
     }
@@ -23,7 +31,65 @@ service cloud.firestore {
              request.resource.data.deleted == resource.data.deleted &&
              request.resource.data.memberUids == resource.data.memberUids &&
              request.resource.data.roles == resource.data.roles &&
-             request.resource.data.memberProfiles == resource.data.memberProfiles;
+             profilesUntouched();
+    }
+
+    function profilesUntouched() {
+      return (!('memberProfiles' in resource.data) && !('memberProfiles' in request.resource.data))
+        || (('memberProfiles' in resource.data)
+            && ('memberProfiles' in request.resource.data)
+            && request.resource.data.memberProfiles == resource.data.memberProfiles);
+    }
+
+    function inviteExists(entityType, entityId) {
+      return exists(/databases/$(database)/documents/invites/$(entityType + '_' + entityId + '_' + emailLower()));
+    }
+
+    function pendingInvite(entityType, entityId) {
+      return get(/databases/$(database)/documents/invites/$(entityType + '_' + entityId + '_' + emailLower())).data;
+    }
+
+    function hasPendingInvite(entityType, entityId) {
+      return hasEmail()
+        && inviteExists(entityType, entityId)
+        && pendingInvite(entityType, entityId).status == 'PENDING'
+        && pendingInvite(entityType, entityId).expiresAt > request.time
+        && pendingInvite(entityType, entityId).entityType == entityType
+        && pendingInvite(entityType, entityId).entityId == entityId;
+    }
+
+    function profilesAcceptable(uid, fromUid) {
+      return !('memberProfiles' in request.resource.data)
+        || (!('memberProfiles' in resource.data)
+            && request.resource.data.memberProfiles.keys().hasOnly([uid, fromUid]))
+        || ('memberProfiles' in resource.data
+            && request.resource.data.memberProfiles.diff(resource.data.memberProfiles).addedKeys().hasOnly([uid, fromUid])
+            && request.resource.data.memberProfiles.diff(resource.data.memberProfiles).removedKeys().size() == 0
+            && request.resource.data.memberProfiles.diff(resource.data.memberProfiles).changedKeys().size() == 0);
+    }
+
+    function selfJoin(entityType, entityId) {
+      return hasPendingInvite(entityType, entityId)
+        && request.resource.data.ownerUid == resource.data.ownerUid
+        && request.resource.data.deleted == resource.data.deleted
+        && request.resource.data.memberUids == resource.data.memberUids.concat([request.auth.uid])
+        && request.resource.data.roles.diff(resource.data.roles).addedKeys().hasOnly([request.auth.uid])
+        && request.resource.data.roles.diff(resource.data.roles).addedKeys().size() == 1
+        && request.resource.data.roles.diff(resource.data.roles).removedKeys().size() == 0
+        && request.resource.data.roles.diff(resource.data.roles).changedKeys().size() == 0
+        && request.resource.data.roles[request.auth.uid] == pendingInvite(entityType, entityId).role
+        && profilesAcceptable(request.auth.uid, pendingInvite(entityType, entityId).fromUid);
+    }
+
+    function canInvite(entityType, entityId) {
+      return signedIn() && (
+        (entityType == 'LIST'
+          && get(/databases/$(database)/documents/lists/$(entityId)).data.roles[request.auth.uid] in ['owner', 'editor'])
+        || (entityType == 'BASE'
+          && get(/databases/$(database)/documents/baseBaskets/$(entityId)).data.roles[request.auth.uid] in ['owner', 'editor'])
+        || (entityType == 'PLAN'
+          && get(/databases/$(database)/documents/plans/$(entityId)).data.roles[request.auth.uid] in ['owner', 'editor'])
+      );
     }
 
     match /users/{uid} {
@@ -49,7 +115,8 @@ service cloud.firestore {
       allow create: if signedIn()
         && request.resource.data.ownerUid == request.auth.uid
         && request.resource.data.memberUids == [request.auth.uid];
-      allow update: if canEdit(resource.data) && membershipUntouched();
+      allow update: if (canEdit(resource.data) && membershipUntouched())
+        || selfJoin('LIST', listId);
       allow delete: if isOwner(resource.data);
 
       match /items/{itemId} {
@@ -67,7 +134,8 @@ service cloud.firestore {
       allow create: if signedIn()
         && request.resource.data.ownerUid == request.auth.uid
         && request.resource.data.memberUids == [request.auth.uid];
-      allow update: if canEdit(resource.data) && membershipUntouched();
+      allow update: if (canEdit(resource.data) && membershipUntouched())
+        || selfJoin('BASE', basketId);
       allow delete: if isOwner(resource.data);
 
       match /items/{itemId} {
@@ -85,7 +153,8 @@ service cloud.firestore {
       allow create: if signedIn()
         && request.resource.data.ownerUid == request.auth.uid
         && request.resource.data.memberUids == [request.auth.uid];
-      allow update: if canEdit(resource.data) && membershipUntouched();
+      allow update: if (canEdit(resource.data) && membershipUntouched())
+        || selfJoin('PLAN', planId);
       allow delete: if isOwner(resource.data);
 
       match /entries/{entryId} {
@@ -99,12 +168,40 @@ service cloud.firestore {
     }
 
     match /invites/{inviteId} {
-      allow read: if signedIn() && (
-        resource.data.toUid == request.auth.uid ||
-        resource.data.toEmailLower == request.auth.token.email
-      );
-      // Состав участников и приглашения меняет только Cloud Function.
-      allow write: if false;
+      // Приглашённый ищет свои приглашения по email, отправитель их не читает.
+      allow read: if hasEmail() && resource.data.toEmailLower == emailLower();
+
+      allow create: if signedIn()
+        && request.resource.data.fromUid == request.auth.uid
+        && request.resource.data.status == 'PENDING'
+        && request.resource.data.role in ['editor', 'viewer']
+        && request.resource.data.entityType in ['LIST', 'BASE', 'PLAN']
+        && request.resource.data.toEmailLower == request.resource.data.toEmailLower.lower()
+        && request.resource.data.toEmailLower.split('@').size() == 2
+        && request.resource.data.toEmailLower.split('@')[0].size() > 0
+        && request.resource.data.toEmailLower.split('@')[1].size() > 0
+        && request.resource.data.expiresAt > request.time
+        && inviteId == request.resource.data.entityType + '_' + request.resource.data.entityId + '_' + request.resource.data.toEmailLower
+        && canInvite(request.resource.data.entityType, request.resource.data.entityId);
+
+      // Приглашённый принимает: меняются только статус, получатель и дата.
+      allow update: if hasEmail()
+        && resource.data.toEmailLower == emailLower()
+        && resource.data.status == 'PENDING'
+        && request.resource.data.status == 'ACCEPTED'
+        && request.resource.data.toUid == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'toUid', 'updatedAt']);
+
+      // Отправитель может переотправить приглашение, не меняя адресата и сущность.
+      allow update: if signedIn()
+        && resource.data.fromUid == request.auth.uid
+        && request.resource.data.fromUid == resource.data.fromUid
+        && request.resource.data.entityType == resource.data.entityType
+        && request.resource.data.entityId == resource.data.entityId
+        && request.resource.data.toEmailLower == resource.data.toEmailLower
+        && request.resource.data.status == 'PENDING';
+
+      allow delete: if signedIn() && resource.data.fromUid == request.auth.uid;
     }
   }
 }

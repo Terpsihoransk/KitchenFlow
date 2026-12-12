@@ -6,6 +6,7 @@ import com.google.firebase.Timestamp
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.ListenerRegistration
+import com.google.firebase.firestore.Query
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -42,15 +43,15 @@ class FirestoreBaseBasketRepository @Inject constructor(
             emit(emptyList())
             return@flow
         }
-        emitAll(observeItems(db, ensureBasket(db, uid)))
+        emitAll(observeItems(db, resolveBasketId(db, uid)))
     }
 
     override suspend fun toggle(id: String): Result<Unit> {
         val db = firestore ?: return Result.failure(IllegalStateException("Firebase не настроен"))
         val uid = currentUid() ?: return Result.failure(IllegalStateException("Нет пользователя"))
         return runCatching {
-            ensureBasket(db, uid)
-            val ref = itemRef(db, uid, id)
+            val basketId = resolveBasketId(db, uid)
+            val ref = itemRef(db, basketId, id)
             db.runTransaction { transaction ->
                 val snapshot = transaction.get(ref)
                 if (!snapshot.exists()) return@runTransaction
@@ -71,8 +72,8 @@ class FirestoreBaseBasketRepository @Inject constructor(
         val db = firestore ?: return Result.failure(IllegalStateException("Firebase не настроен"))
         val uid = currentUid() ?: return Result.failure(IllegalStateException("Нет пользователя"))
         return runCatching {
-            ensureBasket(db, uid)
-            itemRef(db, uid, item.id)
+            val basketId = resolveBasketId(db, uid)
+            itemRef(db, basketId, item.id)
                 .set(item.toDto().toMap())
                 .await()
             Unit
@@ -83,8 +84,8 @@ class FirestoreBaseBasketRepository @Inject constructor(
         val db = firestore ?: return Result.failure(IllegalStateException("Firebase не настроен"))
         val uid = currentUid() ?: return Result.failure(IllegalStateException("Нет пользователя"))
         return runCatching {
-            ensureBasket(db, uid)
-            itemRef(db, uid, id)
+            val basketId = resolveBasketId(db, uid)
+            itemRef(db, basketId, id)
                 .update(
                     mapOf(
                         "deleted" to true,
@@ -116,30 +117,36 @@ class FirestoreBaseBasketRepository @Inject constructor(
             awaitClose { registration.remove() }
         }
 
-    private suspend fun ensureBasket(db: FirebaseFirestore, uid: String): String {
+    private suspend fun resolveBasketId(db: FirebaseFirestore, uid: String): String {
+        val existing = db.collection(BASKETS)
+            .whereArrayContains("memberUids", uid)
+            .whereEqualTo("deleted", false)
+            .orderBy("updatedAt", Query.Direction.DESCENDING)
+            .limit(1)
+            .get()
+            .await()
+        existing.documents.firstOrNull()?.id?.let { return it }
+
         val basketId = "$BASKET_PREFIX$uid"
         val ref = db.collection(BASKETS).document(basketId)
-        val snapshot = ref.get().await()
-        if (!snapshot.exists()) {
-            val now = Timestamp.now()
-            ref.set(
-                mapOf(
-                    "ownerUid" to uid,
-                    "memberUids" to listOf(uid),
-                    "roles" to mapOf(uid to "owner"),
-                    "title" to "Базовая корзина",
-                    "createdAt" to now,
-                    "updatedAt" to now,
-                    "deleted" to false,
-                ),
-            ).await()
-        }
+        val now = Timestamp.now()
+        ref.set(
+            mapOf(
+                "ownerUid" to uid,
+                "memberUids" to listOf(uid),
+                "roles" to mapOf(uid to "owner"),
+                "title" to "Базовая корзина",
+                "createdAt" to now,
+                "updatedAt" to now,
+                "deleted" to false,
+            ),
+        ).await()
         return basketId
     }
 
-    private fun itemRef(db: FirebaseFirestore, uid: String, itemId: String) = db
+    private fun itemRef(db: FirebaseFirestore, basketId: String, itemId: String) = db
         .collection(BASKETS)
-        .document("$BASKET_PREFIX$uid")
+        .document(basketId)
         .collection(ITEMS)
         .document(itemId)
 
