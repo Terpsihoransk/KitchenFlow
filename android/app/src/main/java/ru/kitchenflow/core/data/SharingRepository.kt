@@ -11,11 +11,21 @@ interface SharingRepository {
 
     fun observePendingInvites(): Flow<List<PendingInvite>>
 
+    suspend fun currentEntityId(entityType: ShareEntityType): String?
+
     suspend fun invite(
         entityType: ShareEntityType,
         email: String,
         role: ShareRole,
     ): Result<Unit>
+
+    suspend fun removeMember(
+        entityType: ShareEntityType,
+        entityId: String,
+        memberUid: String,
+    ): Result<Unit>
+
+    suspend fun leave(entityType: ShareEntityType): Result<Unit>
 
     suspend fun acceptInvite(inviteId: String): Result<Unit>
 

@@ -123,6 +123,100 @@ class FirestoreSharingRepository @Inject constructor(
         }
     }
 
+    override suspend fun currentEntityId(entityType: ShareEntityType): String? {
+        val db = firestore ?: return null
+        val uid = currentUid() ?: return null
+        return resolveEntityId(db, entityType, uid)
+    }
+
+    override suspend fun removeMember(
+        entityType: ShareEntityType,
+        entityId: String,
+        memberUid: String,
+    ): Result<Unit> {
+        val db = firestore ?: return Result.failure(IllegalStateException("Firebase не настроен"))
+        val uid = currentUid() ?: return Result.failure(IllegalStateException("Нет пользователя"))
+        val result = runCatching {
+            val ref = db.collection(collection(entityType)).document(entityId)
+            val snapshot = ref.get().await()
+            if (!snapshot.exists()) throw IllegalStateException(missingEntityMessage(entityType))
+            val ownerUid = snapshot.getString("ownerUid")
+                ?: throw IllegalStateException("У сущности нет владельца")
+            if (ownerUid != uid) {
+                throw IllegalStateException("Удалять участников может только владелец")
+            }
+            if (memberUid == ownerUid) {
+                throw IllegalStateException("Владельца удалить нельзя")
+            }
+            val members = (snapshot.get("memberUids") as? List<*>)
+                ?.filterIsInstance<String>()
+                .orEmpty()
+            if (memberUid !in members) {
+                throw IllegalStateException("Участник не найден")
+            }
+            db.batch()
+                .update(
+                    ref,
+                    mapOf(
+                        "memberUids" to FieldValue.arrayRemove(memberUid),
+                        "roles.$memberUid" to FieldValue.delete(),
+                        "memberProfiles.$memberUid" to FieldValue.delete(),
+                        "updatedAt" to Timestamp.now(),
+                    ),
+                )
+                .commit()
+                .await()
+            Unit
+        }
+        if (result.isSuccess) membershipSignal.notifyChanged()
+        return result.recoverCatching { error ->
+            throw IllegalStateException(
+                error.message?.takeIf { it.isNotBlank() } ?: "Не удалось удалить участника",
+            )
+        }
+    }
+
+    override suspend fun leave(entityType: ShareEntityType): Result<Unit> {
+        val db = firestore ?: return Result.failure(IllegalStateException("Firebase не настроен"))
+        val uid = currentUid() ?: return Result.failure(IllegalStateException("Нет пользователя"))
+        val result = runCatching {
+            val entityId = resolveEntityId(db, entityType, uid)
+                ?: throw IllegalStateException(missingEntityMessage(entityType))
+            val ref = db.collection(collection(entityType)).document(entityId)
+            val snapshot = ref.get().await()
+            if (!snapshot.exists()) throw IllegalStateException(missingEntityMessage(entityType))
+            if (snapshot.getString("ownerUid") == uid) {
+                throw IllegalStateException("Владелец не может выйти")
+            }
+            val members = (snapshot.get("memberUids") as? List<*>)
+                ?.filterIsInstance<String>()
+                .orEmpty()
+            if (uid !in members) throw IllegalStateException("Вы не участник")
+            db.batch()
+                .update(
+                    ref,
+                    mapOf(
+                        "memberUids" to FieldValue.arrayRemove(uid),
+                        "roles.$uid" to FieldValue.delete(),
+                        "memberProfiles.$uid" to FieldValue.delete(),
+                        "updatedAt" to Timestamp.now(),
+                    ),
+                )
+                .commit()
+                .await()
+            Unit
+        }
+        if (result.isSuccess) {
+            if (entityType == ShareEntityType.LIST) activeListStore.set(uid, null)
+            membershipSignal.notifyChanged()
+        }
+        return result.recoverCatching { error ->
+            throw IllegalStateException(
+                error.message?.takeIf { it.isNotBlank() } ?: "Не удалось выйти",
+            )
+        }
+    }
+
     override fun observePendingInvites(): Flow<List<PendingInvite>> = callbackFlow {
         val db = firestore
         val email = currentEmail()

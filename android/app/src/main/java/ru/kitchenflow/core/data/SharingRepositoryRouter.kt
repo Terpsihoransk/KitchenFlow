@@ -50,6 +50,31 @@ class SharingRepositoryRouter @Inject constructor(
             demo.invite(entityType, email, role)
         }
 
+    override suspend fun currentEntityId(entityType: ShareEntityType): String? =
+        if (useFirestore.first()) {
+            firestore.currentEntityId(entityType)
+        } else {
+            demo.currentEntityId(entityType)
+        }
+
+    override suspend fun removeMember(
+        entityType: ShareEntityType,
+        entityId: String,
+        memberUid: String,
+    ): Result<Unit> =
+        if (useFirestore.first()) {
+            firestore.removeMember(entityType, entityId, memberUid)
+        } else {
+            demo.removeMember(entityType, entityId, memberUid)
+        }
+
+    override suspend fun leave(entityType: ShareEntityType): Result<Unit> =
+        if (useFirestore.first()) {
+            firestore.leave(entityType)
+        } else {
+            demo.leave(entityType)
+        }
+
     @OptIn(ExperimentalCoroutinesApi::class)
     override fun observePendingInvites(): Flow<List<PendingInvite>> =
         useFirestore.flatMapLatest { useRemote ->

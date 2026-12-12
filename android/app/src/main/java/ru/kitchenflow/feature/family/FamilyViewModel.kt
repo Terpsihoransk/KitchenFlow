@@ -86,6 +86,45 @@ class FamilyViewModel @Inject constructor(
         }
     }
 
+    fun removeMember(member: Member) {
+        viewModelScope.launch {
+            val entityType = selectedEntity.value
+            val entityId = sharingRepository.currentEntityId(entityType)
+            if (entityId == null) {
+                _events.send(missingEntityMessage(entityType))
+                return@launch
+            }
+            sharingRepository.removeMember(entityType, entityId, member.uid)
+                .onSuccess { _events.send("Участник удалён") }
+                .onFailure { error ->
+                    _events.send(error.message ?: "Не удалось удалить участника")
+                }
+        }
+    }
+
+    fun leave() {
+        viewModelScope.launch {
+            val entityType = selectedEntity.value
+            sharingRepository.leave(entityType)
+                .onSuccess { _events.send(leaveMessage(entityType)) }
+                .onFailure { error ->
+                    _events.send(error.message ?: "Не удалось выйти")
+                }
+        }
+    }
+
+    private fun missingEntityMessage(entityType: ShareEntityType): String = when (entityType) {
+        ShareEntityType.LIST -> "Сначала создайте список"
+        ShareEntityType.BASE -> "Сначала откройте «Базу»"
+        ShareEntityType.PLAN -> "Сначала откройте «План»"
+    }
+
+    private fun leaveMessage(entityType: ShareEntityType): String = when (entityType) {
+        ShareEntityType.LIST -> "Вы вышли из списка"
+        ShareEntityType.BASE -> "Вы вышли из базы"
+        ShareEntityType.PLAN -> "Вы вышли из плана"
+    }
+
     fun declineInvite(inviteId: String) {
         viewModelScope.launch {
             sharingRepository.declineInvite(inviteId)
