@@ -50,6 +50,7 @@ import ru.kitchenflow.R
 import ru.kitchenflow.core.designsystem.KfPrimaryButton
 import ru.kitchenflow.core.designsystem.LocalKfPalette
 import ru.kitchenflow.core.domain.DishGroup
+import ru.kitchenflow.core.domain.NoteType
 import ru.kitchenflow.core.domain.Unit as IngredientUnit
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -157,35 +158,23 @@ fun RecipeEditorScreen(
                 )
             }
             item {
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OutlinedTextField(
-                        value = state.servings,
-                        onValueChange = viewModel::setServings,
-                        label = { Text("Порции") },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        modifier = Modifier.width(110.dp),
-                        colors = kfFieldColors(),
-                        shape = RoundedCornerShape(12.dp),
+                Column(Modifier.fillMaxWidth()) {
+                    Text(
+                        text = "Группа блюда",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = palette.muted,
                     )
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            text = "Группа блюда",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = palette.muted,
-                        )
-                        Spacer(Modifier.height(5.dp))
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                            verticalArrangement = Arrangement.spacedBy(4.dp),
-                        ) {
-                            DishGroup.entries.forEach { group ->
-                                GroupPill(
-                                    group = group,
-                                    selected = state.dishGroup == group,
-                                    onClick = { viewModel.setDishGroup(group) },
-                                )
-                            }
+                    Spacer(Modifier.height(5.dp))
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        DishGroup.entries.forEach { group ->
+                            GroupPill(
+                                group = group,
+                                selected = state.dishGroup == group,
+                                onClick = { viewModel.setDishGroup(group) },
+                            )
                         }
                     }
                 }
@@ -216,11 +205,7 @@ fun RecipeEditorScreen(
             }
 
             item {
-                SectionTitle("Шаги") {
-                    TextButton(onClick = viewModel::addStep) {
-                        Text("+ Добавить", color = palette.accent)
-                    }
-                }
+                SectionTitle("Шаги")
             }
             items(state.steps.size, key = { state.steps[it].id }) { index ->
                 val step = state.steps[index]
@@ -252,16 +237,30 @@ fun RecipeEditorScreen(
                     }
                 }
             }
-
             item {
-                SectionTitle("Заметки") {
-                    TextButton(onClick = viewModel::addNote) {
-                        Text("+ Добавить", color = palette.accent)
-                    }
+                TextButton(onClick = viewModel::addStep) {
+                    Text("+ Добавить шаг", color = palette.accent)
                 }
             }
-            items(state.notes.size, key = { state.notes[it].id }) { index ->
-                val note = state.notes[index]
+
+            item {
+                SectionTitle("Заметки")
+            }
+            item {
+                OutlinedTextField(
+                    value = state.notes.firstOrNull { it.type == NoteType.TEXT }?.text.orEmpty(),
+                    onValueChange = viewModel::setNoteText,
+                    label = { Text("Заметка") },
+                    minLines = 3,
+                    maxLines = 4,
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = kfFieldColors(),
+                    shape = RoundedCornerShape(12.dp),
+                )
+            }
+            val linkNotes = state.notes.filter { it.type != NoteType.TEXT }
+            items(linkNotes.size, key = { linkNotes[it].id }) { index ->
+                val note = linkNotes[index]
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         OutlinedTextField(
@@ -419,7 +418,7 @@ private fun UnitPicker(unit: IngredientUnit, onUnit: (IngredientUnit) -> Unit) {
 }
 
 @Composable
-private fun SectionTitle(title: String, action: @Composable () -> Unit) {
+private fun SectionTitle(title: String, action: (@Composable () -> Unit)? = null) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
@@ -430,7 +429,7 @@ private fun SectionTitle(title: String, action: @Composable () -> Unit) {
             color = LocalKfPalette.current.muted,
             modifier = Modifier.weight(1f),
         )
-        action()
+        action?.invoke()
     }
 }
 

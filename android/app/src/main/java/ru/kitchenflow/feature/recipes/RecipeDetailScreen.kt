@@ -412,7 +412,6 @@ private fun MetaChips(recipe: Recipe) {
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        MetaChip(R.drawable.ic_users, "${recipe.servings} порции")
         recipe.totalMinutes?.let { MetaChip(R.drawable.ic_calendar, "$it мин") }
         MetaChip(R.drawable.ic_basket, "${recipe.ingredients.size} ингредиентов")
         MetaChip(R.drawable.ic_book, "${recipe.steps.size} шагов")

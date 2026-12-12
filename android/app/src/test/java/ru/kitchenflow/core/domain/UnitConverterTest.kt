@@ -16,6 +16,7 @@ class UnitConverterTest {
     fun `count and spoon units stay as they are`() {
         assertEquals(Unit.PIECE, UnitConverter.canonical(Unit.PIECE))
         assertEquals(Unit.PACK, UnitConverter.canonical(Unit.PACK))
+        assertEquals(Unit.CUP, UnitConverter.canonical(Unit.CUP))
         assertEquals(Unit.TABLESPOON, UnitConverter.canonical(Unit.TABLESPOON))
         assertEquals(Unit.TO_TASTE, UnitConverter.canonical(Unit.TO_TASTE))
     }
