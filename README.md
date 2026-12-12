@@ -39,6 +39,7 @@ Android-приложение для планирования покупок на
 | [`docs/SPRINT-6.md`](docs/SPRINT-6.md) | Sprint 6: семья, приглашения по email, роли, база и правила Firestore |
 | [`docs/BUILD.md`](docs/BUILD.md) | Сборка, Firebase, эмуляторы, демо-режим |
 | [`docs/RELEASE.md`](docs/RELEASE.md) | Релизная подпись, отпечаток ключа, сборка и установка APK |
+| [`docs/PRIVACY.md`](docs/PRIVACY.md) | Политика конфиденциальности: данные, хранение, удаление |
 | [`docs/FIREBASE-SETUP.md`](docs/FIREBASE-SETUP.md) | Пошаговое подключение Firebase: проект, OAuth, Firestore, офлайн и два устройства |
 | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | Архитектура, Firestore, модель данных, агрегация единиц, шеринг, безопасность, этапы |
 | [`docs/DESIGN.md`](docs/DESIGN.md) | Финальная дизайн-система v1.0: палитра, типографика, компоненты, группы блюд |

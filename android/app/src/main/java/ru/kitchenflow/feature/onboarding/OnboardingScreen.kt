@@ -27,6 +27,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -154,6 +155,17 @@ fun OnboardingScreen(
                 color = palette.muted2,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.height(4.dp))
+            val uriHandler = LocalUriHandler.current
+            KfTextButton(
+                text = "Политика конфиденциальности",
+                onClick = {
+                    uriHandler.openUri(
+                        "https://github.com/Terpsihoransk/KitchenFlow/blob/master/docs/PRIVACY.md",
+                    )
+                },
+                modifier = Modifier.align(Alignment.CenterHorizontally),
             )
             Spacer(Modifier.height(KfSpacing.x6))
         }
