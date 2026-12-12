@@ -54,6 +54,17 @@ class ShoppingListRepositoryRouter @Inject constructor(
             demo.addItem(name, qty, unit, category)
         }
 
+    override suspend fun updateItem(
+        id: String,
+        name: String,
+        qty: Double?,
+        unit: Unit,
+    ): Result<kotlin.Unit> = if (useFirestore.first()) {
+        firestore.updateItem(id, name, qty, unit)
+    } else {
+        demo.updateItem(id, name, qty, unit)
+    }
+
     override suspend fun deleteItem(itemId: String): Result<kotlin.Unit> =
         if (useFirestore.first()) firestore.deleteItem(itemId) else demo.deleteItem(itemId)
 

@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.update
 import ru.kitchenflow.core.data.ShoppingListRepository
 import ru.kitchenflow.core.domain.Category
 import ru.kitchenflow.core.domain.ItemSource
+import ru.kitchenflow.core.domain.ProductNameNormalizer
 import ru.kitchenflow.core.domain.Recipe
 import ru.kitchenflow.core.domain.ShoppingItem
 import ru.kitchenflow.core.domain.ShoppingList
@@ -62,6 +63,36 @@ class DemoShoppingListRepository @Inject constructor() : ShoppingListRepository 
                     category = category,
                     sources = listOf(ItemSource(SourceType.MANUAL, "manual", "Вручную", 7)),
                 )).sortedWith(compareBy({ it.category.order }, { it.name })),
+            )
+        }
+        return Result.success(kotlin.Unit)
+    }
+
+    override suspend fun updateItem(
+        id: String,
+        name: String,
+        qty: Double?,
+        unit: Unit,
+    ): Result<kotlin.Unit> {
+        val cleaned = name.trim()
+        if (cleaned.isBlank()) {
+            return Result.failure(IllegalArgumentException("Укажите название"))
+        }
+        state.update { current ->
+            current?.copy(
+                items = current.items.map { item ->
+                    if (item.id != id) {
+                        item
+                    } else {
+                        item.copy(
+                            name = cleaned,
+                            normalizedName = ProductNameNormalizer.normalize(cleaned),
+                            qty = qty,
+                            qtyMax = null,
+                            unit = unit,
+                        )
+                    }
+                },
             )
         }
         return Result.success(kotlin.Unit)

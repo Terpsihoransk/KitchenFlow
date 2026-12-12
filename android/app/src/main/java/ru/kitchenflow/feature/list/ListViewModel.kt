@@ -88,6 +88,15 @@ class ListViewModel @Inject constructor(
         }
     }
 
+    fun update(id: String, name: String, qty: Double?, unit: Unit) {
+        viewModelScope.launch {
+            repository.updateItem(id, name, qty, unit)
+                .onFailure { error ->
+                    _events.emit(error.message ?: "Не удалось сохранить продукт")
+                }
+        }
+    }
+
     fun addItem(name: String, qty: Double?, unit: Unit, category: Category = Category.OTHER) {
         viewModelScope.launch {
             repository.addItem(name, qty, unit, category)

@@ -30,6 +30,7 @@ import ru.kitchenflow.core.data.MembershipSignal
 import ru.kitchenflow.core.data.ShoppingListRepository
 import ru.kitchenflow.core.domain.Category
 import ru.kitchenflow.core.domain.ItemSource
+import ru.kitchenflow.core.domain.ProductNameNormalizer
 import ru.kitchenflow.core.domain.Recipe
 import ru.kitchenflow.core.domain.ShoppingItem
 import ru.kitchenflow.core.domain.ShoppingList
@@ -119,6 +120,37 @@ class FirestoreShoppingListRepository @Inject constructor(
             )
             itemRef(db, currentListId, item.id)
                 .set(item.toDto().toMap() + mapOf("updatedBy" to uid))
+                .await()
+            kotlin.Unit
+        }
+    }
+
+    override suspend fun updateItem(
+        id: String,
+        name: String,
+        qty: Double?,
+        unit: Unit,
+    ): Result<kotlin.Unit> {
+        val cleaned = name.trim()
+        if (cleaned.isBlank()) {
+            return Result.failure(IllegalArgumentException("Укажите название"))
+        }
+        val db = firestore ?: return Result.failure(IllegalStateException("Firebase не настроен"))
+        val uid = currentUid() ?: return Result.failure(IllegalStateException("Нет пользователя"))
+        return runCatching {
+            val currentListId = resolveListId(db, uid)
+            itemRef(db, currentListId, id)
+                .update(
+                    mapOf(
+                        "name" to cleaned,
+                        "normalizedName" to ProductNameNormalizer.normalize(cleaned),
+                        "qty" to qty,
+                        "qtyMax" to null,
+                        "unit" to unit.name,
+                        "updatedAt" to Timestamp.now(),
+                        "updatedBy" to uid,
+                    ),
+                )
                 .await()
             kotlin.Unit
         }

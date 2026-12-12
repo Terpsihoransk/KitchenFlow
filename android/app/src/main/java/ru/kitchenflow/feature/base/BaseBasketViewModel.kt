@@ -16,6 +16,7 @@ import kotlinx.coroutines.launch
 import ru.kitchenflow.core.data.BaseBasketRepository
 import ru.kitchenflow.core.domain.BaseItem
 import ru.kitchenflow.core.domain.Category
+import ru.kitchenflow.core.domain.ProductNameNormalizer
 import ru.kitchenflow.core.domain.Unit
 
 data class BaseBasketUiState(
@@ -60,6 +61,27 @@ class BaseBasketViewModel @Inject constructor(
                     category = Category.OTHER,
                 ),
             ).onFailure { _events.emit("Не удалось добавить продукт") }
+        }
+    }
+
+    fun update(item: BaseItem, name: String, qty: Double?, unit: Unit) {
+        val cleaned = name.trim()
+        if (cleaned.isBlank()) return
+        viewModelScope.launch {
+            repository.save(
+                item.copy(
+                    name = cleaned,
+                    normalizedName = ProductNameNormalizer.normalize(cleaned),
+                    qty = qty,
+                    unit = unit,
+                ),
+            ).onFailure { _events.emit("Не удалось сохранить продукт") }
+        }
+    }
+
+    fun delete(id: String) {
+        viewModelScope.launch {
+            repository.delete(id).onFailure { _events.emit("Не удалось удалить продукт") }
         }
     }
 }

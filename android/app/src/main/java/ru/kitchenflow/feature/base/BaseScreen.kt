@@ -66,6 +66,7 @@ fun BaseScreen(
     val palette = LocalKfPalette.current
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var showAdd by remember { mutableStateOf(false) }
+    var selectedItem by remember { mutableStateOf<BaseItem?>(null) }
 
     LaunchedEffect(Unit) {
         viewModel.events.collect { message -> onSoon(message) }
@@ -187,6 +188,7 @@ fun BaseScreen(
                             BaseItemRow(
                                 item = item,
                                 onToggle = { viewModel.toggle(item.id) },
+                                onOpen = { selectedItem = item },
                             )
                         }
                     }
@@ -224,15 +226,30 @@ fun BaseScreen(
             },
         )
     }
+
+    selectedItem?.let { item ->
+        EditBaseItemDialog(
+            item = item,
+            onDismiss = { selectedItem = null },
+            onSave = { name, qty, unit ->
+                viewModel.update(item, name, qty, unit)
+                selectedItem = null
+            },
+            onDelete = {
+                viewModel.delete(item.id)
+                selectedItem = null
+            },
+        )
+    }
 }
 
 @Composable
-private fun BaseItemRow(item: BaseItem, onToggle: () -> Unit) {
+private fun BaseItemRow(item: BaseItem, onToggle: () -> Unit, onOpen: () -> Unit) {
     val palette = LocalKfPalette.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onToggle)
+            .clickable(onClick = onOpen)
             .padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -245,7 +262,8 @@ private fun BaseItemRow(item: BaseItem, onToggle: () -> Unit) {
                     width = 1.5.dp,
                     color = if (item.includeByDefault) palette.accent else palette.borderStrong,
                     shape = CircleShape,
-                ),
+                )
+                .clickable(onClick = onToggle),
             contentAlignment = Alignment.Center,
         ) {
             if (item.includeByDefault) {
@@ -362,6 +380,105 @@ private fun AddBaseItemDialog(
             }
         },
     )
+}
+
+@Composable
+private fun EditBaseItemDialog(
+    item: BaseItem,
+    onDismiss: () -> Unit,
+    onSave: (String, Double?, ProductUnit) -> Unit,
+    onDelete: () -> Unit,
+) {
+    val palette = LocalKfPalette.current
+    var name by remember(item.id) { mutableStateOf(item.name) }
+    var qty by remember(item.id) { mutableStateOf(baseQtyInput(item.qty)) }
+    var unit by remember(item.id) { mutableStateOf(item.unit) }
+    var expanded by remember { mutableStateOf(false) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Продукт базы") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it },
+                    label = { Text("Название") },
+                    singleLine = true,
+                    colors = dialogFieldColors(),
+                    shape = RoundedCornerShape(10.dp),
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = qty,
+                        onValueChange = { qty = it },
+                        label = { Text("Кол-во") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        modifier = Modifier.weight(1f),
+                        colors = dialogFieldColors(),
+                        shape = RoundedCornerShape(10.dp),
+                    )
+                    Box {
+                        Surface(
+                            onClick = { expanded = true },
+                            color = palette.surface,
+                            shape = RoundedCornerShape(10.dp),
+                            border = BorderStroke(1.dp, palette.border),
+                            modifier = Modifier.padding(top = 8.dp),
+                        ) {
+                            Text(
+                                text = unit.label,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = palette.ink,
+                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 9.dp),
+                            )
+                        }
+                        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                            ProductUnit.entries.forEach { option ->
+                                DropdownMenuItem(
+                                    text = { Text(option.label) },
+                                    onClick = {
+                                        unit = option
+                                        expanded = false
+                                    },
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Row {
+                TextButton(onClick = onDelete) {
+                    Text("Удалить", color = palette.danger)
+                }
+                TextButton(
+                    onClick = {
+                        onSave(name, qty.replace(',', '.').toDoubleOrNull(), unit)
+                    },
+                    enabled = name.isNotBlank(),
+                ) {
+                    Text("Сохранить", color = palette.accent)
+                }
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Отмена", color = palette.muted)
+            }
+        },
+    )
+}
+
+private fun baseQtyInput(value: Double?): String {
+    if (value == null) return ""
+    return if (value % 1.0 == 0.0) {
+        value.toInt().toString()
+    } else {
+        value.toString().replace('.', ',')
+    }
 }
 
 @Composable
