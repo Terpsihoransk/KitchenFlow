@@ -145,6 +145,9 @@ fun MainScaffold(
                             navController.popBackStack()
                             Unit
                         },
+                        onEdit = { id ->
+                            navController.navigate(Routes.recipeEditor(id))
+                        },
                         onSoon = onSoon,
                     )
                 }

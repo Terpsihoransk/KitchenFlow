@@ -23,6 +23,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.PlayCircle
 import androidx.compose.material3.AlertDialog
@@ -69,6 +70,7 @@ import ru.kitchenflow.core.domain.RecipeStep
 @Composable
 fun RecipeDetailScreen(
     onBack: () -> Unit,
+    onEdit: (String) -> Unit,
     onSoon: (String) -> Unit,
     viewModel: RecipeDetailViewModel = hiltViewModel(),
 ) {
@@ -100,6 +102,25 @@ fun RecipeDetailScreen(
                 color = palette.muted,
             )
             Spacer(Modifier.weight(1f))
+            state.recipe?.let { recipe ->
+                Surface(
+                    onClick = { onEdit(recipe.id) },
+                    color = palette.surface,
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(1.dp, palette.border),
+                    modifier = Modifier.size(44.dp),
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Outlined.Edit,
+                            contentDescription = "Редактировать",
+                            tint = palette.ink,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                }
+                Spacer(Modifier.width(6.dp))
+            }
             RoundIconButton(
                 icon = R.drawable.ic_share,
                 contentDescription = "Поделиться",
