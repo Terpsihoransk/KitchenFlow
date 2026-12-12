@@ -73,4 +73,11 @@ class ShoppingListRepositoryRouter @Inject constructor(
 
     override suspend fun refresh(): Result<kotlin.Unit> =
         if (useFirestore.first()) firestore.refresh() else demo.refresh()
+
+    override suspend fun activateList(listId: String): Result<kotlin.Unit> =
+        if (useFirestore.first()) {
+            firestore.activateList(listId)
+        } else {
+            demo.activateList(listId)
+        }
 }

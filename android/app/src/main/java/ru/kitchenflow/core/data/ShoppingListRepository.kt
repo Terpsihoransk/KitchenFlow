@@ -16,4 +16,7 @@ interface ShoppingListRepository {
     suspend fun addRecipe(recipe: Recipe, servings: Int): Result<Int>
     suspend fun applyPreview(preview: ShoppingListPreview): Result<kotlin.Unit>
     suspend fun refresh(): Result<kotlin.Unit>
+
+    /** Запоминает выбранный список и переподписывает слушатели на него. */
+    suspend fun activateList(listId: String): Result<kotlin.Unit>
 }
