@@ -26,10 +26,13 @@ object ShoppingListMerger {
         val items = existing.toMutableList()
 
         recipe.ingredients.forEach { ingredient ->
+            val unit = UnitConverter.canonical(ingredient.unit)
+            val qty = UnitConverter.toCanonical(ingredient.qty?.times(factor), ingredient.unit)
+            val qtyMax = UnitConverter.toCanonical(ingredient.qtyMax?.times(factor), ingredient.unit)
             val index = items.indexOfFirst {
-                it.normalizedName == ingredient.normalizedName && it.unit == ingredient.unit
+                it.normalizedName == ingredient.normalizedName &&
+                    UnitConverter.canonical(it.unit) == unit
             }
-            val qty = ingredient.qty?.times(factor)
             if (index >= 0) {
                 val current = items[index]
                 val mergedSources = if (current.sources.any {
@@ -40,13 +43,14 @@ object ShoppingListMerger {
                 } else {
                     current.sources + source
                 }
-                val currentUpper = current.qtyMax ?: current.qty
-                val incomingUpper = ingredient.qtyMax?.times(factor) ?: qty
+                val currentQty = UnitConverter.toCanonical(current.qty, current.unit)
+                val currentUpper = UnitConverter.toCanonical(current.qtyMax ?: current.qty, current.unit)
+                val incomingUpper = qtyMax ?: qty
                 val hasRange = current.qtyMax != null || ingredient.qtyMax != null
                 items[index] = current.copy(
                     qty = when {
-                        current.qty != null && qty != null -> current.qty + qty
-                        current.qty != null -> current.qty
+                        currentQty != null && qty != null -> currentQty + qty
+                        currentQty != null -> currentQty
                         else -> qty
                     },
                     qtyMax = if (!hasRange) {
@@ -54,6 +58,7 @@ object ShoppingListMerger {
                     } else {
                         (currentUpper ?: 0.0) + (incomingUpper ?: 0.0)
                     },
+                    unit = unit,
                     sources = mergedSources,
                 )
             } else {
@@ -61,8 +66,8 @@ object ShoppingListMerger {
                     id = newItemId(),
                     name = ingredient.name,
                     qty = qty,
-                    qtyMax = ingredient.qtyMax?.times(factor),
-                    unit = ingredient.unit,
+                    qtyMax = qtyMax,
+                    unit = unit,
                     category = Category.OTHER,
                     sources = listOf(source),
                 )

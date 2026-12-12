@@ -116,10 +116,13 @@ object ShoppingListAggregator {
                     Group(
                         name = item.name,
                         normalizedName = item.normalizedName,
-                        unit = item.unit,
+                        unit = UnitConverter.canonical(item.unit),
                     )
                 }
-                group.addQty(item.qty, item.qtyMax)
+                group.addQty(
+                    UnitConverter.toCanonical(item.qty, item.unit),
+                    UnitConverter.toCanonical(item.qtyMax, item.unit),
+                )
                 group.addCategory(item.category)
                 item.sources.forEach(group::addSource)
             }
@@ -183,7 +186,7 @@ object ShoppingListAggregator {
     }
 
     private fun key(normalizedName: String, unit: Unit): String =
-        "$normalizedName|${unit.name}"
+        "$normalizedName|${UnitConverter.canonical(unit).name}"
 
     private fun MutableMap<String, Group>.add(
         key: String,
@@ -195,8 +198,11 @@ object ShoppingListAggregator {
         category: Category?,
         source: ItemSource,
     ) {
-        val group = getOrPut(key) { Group(name, normalizedName, unit) }
-        group.addQty(qty, qtyMax)
+        val group = getOrPut(key) { Group(name, normalizedName, UnitConverter.canonical(unit)) }
+        group.addQty(
+            UnitConverter.toCanonical(qty, unit),
+            UnitConverter.toCanonical(qtyMax, unit),
+        )
         group.addCategory(category)
         group.addSource(source)
     }
