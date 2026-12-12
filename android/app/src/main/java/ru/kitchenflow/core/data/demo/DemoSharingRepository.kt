@@ -1,0 +1,68 @@
+package ru.kitchenflow.core.data.demo
+
+import javax.inject.Inject
+import javax.inject.Singleton
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import ru.kitchenflow.core.data.SharingRepository
+import ru.kitchenflow.core.domain.Member
+import ru.kitchenflow.core.domain.ShareEntityType
+import ru.kitchenflow.core.domain.ShareRole
+import ru.kitchenflow.core.domain.looksLikeEmail
+
+@Singleton
+class DemoSharingRepository @Inject constructor() : SharingRepository {
+    private val members = MutableStateFlow(
+        listOf(
+            Member(
+                uid = "demo-owner",
+                email = "you@example.com",
+                displayName = "Вы",
+                role = ShareRole.OWNER,
+                isCurrentUser = true,
+            ),
+            Member(
+                uid = "demo-editor",
+                email = "maxim@example.com",
+                displayName = "Максим",
+                role = ShareRole.EDITOR,
+            ),
+        ),
+    )
+
+    override fun observeMembers(entityType: ShareEntityType): Flow<List<Member>> =
+        members.asStateFlow()
+
+    override suspend fun invite(
+        entityType: ShareEntityType,
+        email: String,
+        role: ShareRole,
+    ): Result<Unit> {
+        val normalized = email.trim().lowercase()
+        if (!normalized.looksLikeEmail()) {
+            return Result.failure(IllegalArgumentException("Укажите email"))
+        }
+        if (role == ShareRole.OWNER) {
+            return Result.failure(IllegalArgumentException("Владелец уже есть"))
+        }
+        members.update { current ->
+            if (current.any { it.email?.lowercase() == normalized }) {
+                current.map {
+                    if (it.email?.lowercase() == normalized) it.copy(role = role) else it
+                }
+            } else {
+                current + Member(
+                    uid = "demo-${normalized.hashCode()}",
+                    email = normalized,
+                    displayName = normalized.substringBefore("@"),
+                    role = role,
+                )
+            }
+        }
+        return Result.success(Unit)
+    }
+
+    override suspend fun acceptPendingInvites(): Result<Int> = Result.success(0)
+}

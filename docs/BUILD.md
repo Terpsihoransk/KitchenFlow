@@ -5,7 +5,7 @@
 - Android Studio или JDK 25. Проект собирается на JDK 25, language level и Kotlin target — 25.
 - Android SDK с платформой 37 и build-tools 37.
 - Firebase-проект для входа и данных.
-- Node.js 20 — для Cloud Functions и эмулятора.
+- Node.js 20 — для эмулятора и тестов правил Firestore.
 
 ## 2. Локальный SDK
 
@@ -42,16 +42,19 @@ APK: `app/build/outputs/apk/debug/app-debug.apk`.
 
 ```powershell
 cd C:\Users\arsen\KitchenFlow\android
-firebase emulators:start --only auth,firestore,functions
+npx firebase-tools emulators:start --only auth,firestore
 ```
 
-Консоль эмулятора: `http://localhost:4000`. Для функций сначала:
+Консоль эмулятора: `http://localhost:4000`.
+
+Тесты правил Firestore (поднимают эмулятор на порту 8180 и гасят его):
 
 ```powershell
-cd functions
-npm install
-npm run build
+cd android
+npx firebase-tools emulators:exec --config firebase.rules-test.json --only firestore --project demo-kitchenflow "npm --prefix rules-tests test"
 ```
+
+Первый запуск требует `npm install` в `android/rules-tests`.
 
 ## 6. Демо-режим
 
