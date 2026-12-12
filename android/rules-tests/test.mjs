@@ -10,6 +10,7 @@ import {
   collection,
   doc,
   getDoc,
+  getDocFromServer,
   getDocs,
   query,
   setDoc,
@@ -116,6 +117,24 @@ test("приглашённый видит своё приглашение и н�
   if (own.size !== 1) throw new Error(`Ожидалось 1 приглашение, получено ${own.size}`);
 
   await assertFails(getDocs(collection(strangerDb, "invites")));
+});
+
+test("приглашённый читает список до принятия", async () => {
+  await reset();
+  await setDoc(doc(ownerDb, "invites", `LIST_${listId}_${guest.email}`), inviteDoc(owner.email, "Владелец"));
+
+  const list = await assertSucceeds(getDocFromServer(doc(guestDb, "lists", listId)));
+  if (list.data().title !== "Покупки") throw new Error("Список не прочитан");
+});
+
+test("после отказа список не читается", async () => {
+  await reset();
+  await seedInvite(
+    `LIST_${listId}_${guest.email}`,
+    { ...inviteDoc(owner.email, "Владелец"), status: "DECLINED" },
+  );
+
+  await assertFails(getDocFromServer(doc(guestDb, "lists", listId)));
 });
 
 test("приглашённый вступает в список и получает роль", async () => {
