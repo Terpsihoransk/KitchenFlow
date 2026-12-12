@@ -2,6 +2,7 @@ package ru.kitchenflow.feature.plan
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,19 +17,23 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ChevronLeft
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDefaults
+import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
@@ -36,6 +41,7 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -48,12 +54,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import ru.kitchenflow.R
@@ -62,13 +73,13 @@ import ru.kitchenflow.core.designsystem.KfIconTile
 import ru.kitchenflow.core.designsystem.KfPrimaryButton
 import ru.kitchenflow.core.designsystem.KfSecondaryButton
 import ru.kitchenflow.core.designsystem.KfTag
+import ru.kitchenflow.core.designsystem.KfTextButton
 import ru.kitchenflow.core.designsystem.LocalKfPalette
 import ru.kitchenflow.core.domain.AggregatedItem
-import ru.kitchenflow.core.domain.DateRangeFormatter
 import ru.kitchenflow.core.domain.MealSlot
-import ru.kitchenflow.core.domain.Plan
 import ru.kitchenflow.core.domain.PlanDay
 import ru.kitchenflow.core.domain.PlanEntry
+import ru.kitchenflow.core.domain.PlanWeek
 import ru.kitchenflow.core.domain.QuantityFormatter
 import ru.kitchenflow.core.domain.Recipe
 import ru.kitchenflow.core.domain.ShoppingItem
@@ -89,6 +100,7 @@ fun PlanScreen(
     val days = state.days
     var pickerSlot by remember { mutableStateOf<MealSlot?>(null) }
     var selectedEntry by remember { mutableStateOf<PlanEntry?>(null) }
+    var datePickerOpen by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         viewModel.events.collect { event ->
@@ -103,23 +115,59 @@ fun PlanScreen(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 8.dp),
+                .padding(start = 20.dp, end = 20.dp, top = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Column(Modifier.weight(1f)) {
-                Text(
-                    text = "План",
-                    style = MaterialTheme.typography.headlineLarge,
-                    color = palette.ink,
-                )
-                Text(
-                    text = plan?.let { DateRangeFormatter.period(it.startDate, it.endDate) }
-                        ?: "Неделя",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = palette.muted,
+            Text(
+                text = "План",
+                style = MaterialTheme.typography.headlineLarge,
+                color = palette.ink,
+                modifier = Modifier.weight(1f),
+            )
+            KfIconTile(
+                icon = R.drawable.ic_calendar,
+                size = 40,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(11.dp))
+                    .clickable { datePickerOpen = true }
+                    .semantics { contentDescription = "Выбрать неделю" },
+            )
+        }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            IconButton(onClick = viewModel::previousWeek) {
+                Icon(
+                    imageVector = Icons.Outlined.ChevronLeft,
+                    contentDescription = "Предыдущая неделя",
+                    tint = palette.muted,
                 )
             }
-            KfIconTile(icon = R.drawable.ic_calendar, size = 40)
+            Text(
+                text = state.weekPeriod.ifBlank { "Неделя" },
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = palette.ink,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.weight(1f),
+            )
+            IconButton(onClick = viewModel::nextWeek) {
+                Icon(
+                    imageVector = Icons.Outlined.ChevronRight,
+                    contentDescription = "Следующая неделя",
+                    tint = palette.muted,
+                )
+            }
+        }
+        if (!state.loading && !state.isCurrentWeek) {
+            KfTextButton(
+                text = "Текущая неделя",
+                onClick = viewModel::goToCurrentWeek,
+                modifier = Modifier.align(Alignment.CenterHorizontally),
+            )
         }
 
         when {
@@ -153,7 +201,10 @@ fun PlanScreen(
                     selectedDate = state.selectedDate,
                     onSelect = viewModel::selectDate,
                 )
-                SummaryCard(plan)
+                SummaryCard(
+                    mealCount = state.weekMealCount,
+                    recipeCount = state.weekRecipeCount,
+                )
                 LazyColumn(
                     modifier = Modifier.weight(1f),
                     contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 12.dp),
@@ -187,13 +238,24 @@ fun PlanScreen(
                     onClick = viewModel::buildPreview,
                     icon = R.drawable.ic_basket,
                     loading = state.previewLoading || state.applying,
-                    enabled = state.plan?.entries?.isNotEmpty() == true,
+                    enabled = state.weekEntries.isNotEmpty(),
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 20.dp, vertical = 10.dp),
                 )
             }
         }
+    }
+
+    if (datePickerOpen) {
+        WeekPickerDialog(
+            weekStart = state.weekStart,
+            onSelect = { date ->
+                viewModel.selectWeek(date)
+                datePickerOpen = false
+            },
+            onDismiss = { datePickerOpen = false },
+        )
     }
 
     pickerSlot?.let { slot ->
@@ -248,44 +310,56 @@ private fun WeekStrip(
     selectedDate: String,
     onSelect: (String) -> Unit,
 ) {
-    LazyRow(
-        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        items(days, key = { it.date }) { day ->
+        days.forEach { day ->
             DayChip(
                 day = day,
                 selected = day.date == selectedDate,
                 onClick = { onSelect(day.date) },
+                modifier = Modifier.weight(1f),
             )
         }
     }
 }
 
 @Composable
-private fun DayChip(day: PlanDay, selected: Boolean, onClick: () -> Unit) {
+private fun DayChip(
+    day: PlanDay,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val palette = LocalKfPalette.current
     Surface(
         onClick = onClick,
         color = if (selected) palette.accent else palette.surface,
         contentColor = if (selected) Color.White else palette.ink,
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(12.dp),
         border = BorderStroke(1.dp, if (selected) palette.accent else palette.border),
-        modifier = Modifier.width(48.dp),
+        modifier = modifier,
     ) {
         Column(
-            modifier = Modifier.padding(vertical = 7.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 2.dp, vertical = 7.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Text(
                 text = day.label,
                 style = MaterialTheme.typography.labelSmall,
                 color = if (selected) Color.White.copy(alpha = 0.8f) else palette.muted,
+                maxLines = 1,
             )
             Text(
                 text = day.dayOfMonth.toString(),
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
+                maxLines = 1,
             )
             Box(
                 modifier = Modifier
@@ -303,8 +377,68 @@ private fun DayChip(day: PlanDay, selected: Boolean, onClick: () -> Unit) {
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun SummaryCard(plan: Plan) {
+private fun WeekPickerDialog(
+    weekStart: String,
+    onSelect: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val palette = LocalKfPalette.current
+    val initialMillis = remember(weekStart) {
+        (PlanWeek.startOf(weekStart) ?: PlanWeek.startOf(LocalDate.now()))
+            .atStartOfDay(ZoneOffset.UTC)
+            .toInstant()
+            .toEpochMilli()
+    }
+    val pickerState = rememberDatePickerState(initialSelectedDateMillis = initialMillis)
+
+    DatePickerDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    val millis = pickerState.selectedDateMillis
+                    if (millis == null) {
+                        onDismiss()
+                    } else {
+                        val date = Instant.ofEpochMilli(millis).atZone(ZoneOffset.UTC).toLocalDate()
+                        onSelect(date.toString())
+                    }
+                },
+            ) {
+                Text("Перейти", color = palette.accent)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Отмена", color = palette.muted)
+            }
+        },
+    ) {
+        DatePicker(
+            state = pickerState,
+            title = {
+                Text(
+                    text = "Выберите дату",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = palette.ink,
+                    modifier = Modifier.padding(start = 24.dp, top = 16.dp),
+                )
+            },
+            showModeToggle = false,
+            colors = DatePickerDefaults.colors(
+                containerColor = palette.background,
+                selectedDayContainerColor = palette.accent,
+                selectedDayContentColor = Color.White,
+                todayDateBorderColor = palette.accent,
+            ),
+        )
+    }
+}
+
+@Composable
+private fun SummaryCard(mealCount: Int, recipeCount: Int) {
     val palette = LocalKfPalette.current
     Surface(
         modifier = Modifier
@@ -318,9 +452,9 @@ private fun SummaryCard(plan: Plan) {
             modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            SummaryMetric(text = QuantityFormatter.meals(plan.mealCount))
+            SummaryMetric(text = QuantityFormatter.meals(mealCount))
             Spacer(Modifier.width(18.dp))
-            SummaryMetric(text = QuantityFormatter.recipes(plan.recipeCount))
+            SummaryMetric(text = QuantityFormatter.recipes(recipeCount))
             Spacer(Modifier.weight(1f))
             Text(
                 text = "На неделю",
