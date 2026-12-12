@@ -6,8 +6,10 @@ import {
   initializeTestEnvironment,
 } from "@firebase/rules-unit-testing";
 import {
+  arrayRemove,
   arrayUnion,
   collection,
+  deleteField,
   doc,
   getDoc,
   getDocFromServer,
@@ -92,6 +94,30 @@ async function seedInvite(id, data) {
   await testEnv.withSecurityRulesDisabled(async (context) => {
     await setDoc(doc(context.firestore(), "invites", id), data);
   });
+}
+
+const inviteFor = (email, role = "editor") => {
+  const data = inviteDoc(owner.email, "Владелец", role);
+  return { ...data, toEmailLower: email };
+};
+
+// Вступление по приглашению: тот же batch, что делает клиент при «Принять».
+async function joinList(db, uid, user, role = "editor", displayName = "Участник") {
+  const inviteId = `LIST_${listId}_${user.email}`;
+  await setDoc(doc(ownerDb, "invites", inviteId), inviteFor(user.email, role));
+  const batch = writeBatch(db);
+  batch.update(doc(db, "lists", listId), {
+    memberUids: arrayUnion(uid),
+    [`roles.${uid}`]: role,
+    [`memberProfiles.${uid}`]: { email: user.email, displayName },
+    updatedAt: now(),
+  });
+  batch.update(doc(db, "invites", inviteId), {
+    status: "ACCEPTED",
+    toUid: uid,
+    updatedAt: now(),
+  });
+  await assertSucceeds(batch.commit());
 }
 
 test("владелец приглашает по email", async () => {
@@ -360,6 +386,65 @@ test("чужой не может переотправить приглашени
   await assertFails(
     setDoc(doc(thirdDb, "invites", inviteId), inviteDoc("owner@example.com", "Самозванец")),
   );
+});
+
+test("владелец удаляет редактора", async () => {
+  await reset();
+  await joinList(guestDb, "guest", guest, "editor", "Гость");
+
+  const batch = writeBatch(ownerDb);
+  batch.update(doc(ownerDb, "lists", listId), {
+    memberUids: arrayRemove("guest"),
+    "roles.guest": deleteField(),
+    "memberProfiles.guest": deleteField(),
+    updatedAt: now(),
+  });
+  await assertSucceeds(batch.commit());
+
+  await assertFails(getDocFromServer(doc(guestDb, "lists", listId)));
+});
+
+test("редактор не может удалить другого участника", async () => {
+  await reset();
+  await joinList(guestDb, "guest", guest, "editor", "Гость");
+  await joinList(thirdDb, "third", third, "viewer", "Третий");
+
+  const batch = writeBatch(guestDb);
+  batch.update(doc(guestDb, "lists", listId), {
+    memberUids: arrayRemove("third"),
+    "roles.third": deleteField(),
+    "memberProfiles.third": deleteField(),
+    updatedAt: now(),
+  });
+  await assertFails(batch.commit());
+});
+
+test("участник может выйти сам", async () => {
+  await reset();
+  await joinList(guestDb, "guest", guest, "editor", "Гость");
+
+  const batch = writeBatch(guestDb);
+  batch.update(doc(guestDb, "lists", listId), {
+    memberUids: arrayRemove("guest"),
+    "roles.guest": deleteField(),
+    "memberProfiles.guest": deleteField(),
+    updatedAt: now(),
+  });
+  await assertSucceeds(batch.commit());
+
+  await assertFails(getDocFromServer(doc(guestDb, "lists", listId)));
+});
+
+test("владелец не может выйти", async () => {
+  await reset();
+
+  const batch = writeBatch(ownerDb);
+  batch.update(doc(ownerDb, "lists", listId), {
+    memberUids: arrayRemove("owner"),
+    "roles.owner": deleteField(),
+    updatedAt: now(),
+  });
+  await assertFails(batch.commit());
 });
 
 let failed = 0;

@@ -20,6 +20,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -72,6 +73,11 @@ fun FamilyScreen(
     val members by viewModel.members.collectAsStateWithLifecycle()
     val pendingInvites by viewModel.pendingInvites.collectAsStateWithLifecycle()
     var showInvite by remember { mutableStateOf(false) }
+    var memberToRemove by remember { mutableStateOf<Member?>(null) }
+    var showLeave by remember { mutableStateOf(false) }
+    val currentMember = members.firstOrNull { it.isCurrentUser }
+    val isOwner = currentMember?.role == ShareRole.OWNER
+    val canLeave = currentMember != null && !isOwner
 
     LaunchedEffect(Unit) {
         viewModel.events.collect { message -> onSoon(message) }
@@ -188,9 +194,26 @@ fun FamilyScreen(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 items(members, key = { it.uid }) { member ->
-                    MemberRow(member)
+                    MemberRow(
+                        member = member,
+                        onRemove = if (isOwner && member.role != ShareRole.OWNER) {
+                            { memberToRemove = member }
+                        } else {
+                            null
+                        },
+                    )
                 }
             }
+        }
+
+        if (canLeave) {
+            KfSecondaryButton(
+                text = leaveActionTitle(selectedEntity),
+                onClick = { showLeave = true },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 10.dp),
+            )
         }
 
         KfSecondaryButton(
@@ -209,6 +232,29 @@ fun FamilyScreen(
             onInvite = { email, role ->
                 viewModel.invite(email, role)
                 showInvite = false
+            },
+        )
+    }
+
+    memberToRemove?.let { member ->
+        RemoveMemberDialog(
+            memberName = memberName(member),
+            entityType = selectedEntity,
+            onDismiss = { memberToRemove = null },
+            onConfirm = {
+                viewModel.removeMember(member)
+                memberToRemove = null
+            },
+        )
+    }
+
+    if (showLeave) {
+        LeaveDialog(
+            entityType = selectedEntity,
+            onDismiss = { showLeave = false },
+            onConfirm = {
+                viewModel.leave()
+                showLeave = false
             },
         )
     }
@@ -273,11 +319,9 @@ private fun AccountCard(account: Account?, isDemo: Boolean) {
 }
 
 @Composable
-private fun MemberRow(member: Member) {
+private fun MemberRow(member: Member, onRemove: (() -> Unit)?) {
     val palette = LocalKfPalette.current
-    val name = member.displayName?.takeIf { it.isNotBlank() }
-        ?: member.email?.substringBefore("@")
-        ?: "Участник"
+    val name = memberName(member)
     val initial = name.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "K"
 
     Surface(
@@ -323,6 +367,25 @@ private fun MemberRow(member: Member) {
             }
             Spacer(Modifier.width(8.dp))
             RoleTag(member.role)
+            if (onRemove != null) {
+                Spacer(Modifier.width(6.dp))
+                Surface(
+                    onClick = onRemove,
+                    modifier = Modifier.size(34.dp),
+                    color = palette.surface,
+                    shape = RoundedCornerShape(9.dp),
+                    border = BorderStroke(1.dp, palette.border),
+                ) {
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Outlined.DeleteOutline,
+                            contentDescription = "Удалить участника",
+                            tint = palette.danger,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                }
+            }
         }
     }
 }
@@ -416,6 +479,92 @@ private fun entityTypeShortTitle(entityType: ShareEntityType): String = when (en
     ShareEntityType.LIST -> "Список"
     ShareEntityType.BASE -> "База"
     ShareEntityType.PLAN -> "План"
+}
+
+private fun entityTypeGenitive(entityType: ShareEntityType): String = when (entityType) {
+    ShareEntityType.LIST -> "списка"
+    ShareEntityType.BASE -> "базы"
+    ShareEntityType.PLAN -> "плана"
+}
+
+private fun leaveActionTitle(entityType: ShareEntityType): String = when (entityType) {
+    ShareEntityType.LIST -> "Покинуть список"
+    ShareEntityType.BASE -> "Покинуть базу"
+    ShareEntityType.PLAN -> "Покинуть план"
+}
+
+private fun leaveDialogMessage(entityType: ShareEntityType): String = when (entityType) {
+    ShareEntityType.LIST ->
+        "Общий список останется у владельца. Приложение откроет ваш собственный список."
+    ShareEntityType.BASE -> "Общая база останется у владельца."
+    ShareEntityType.PLAN -> "Общий план останется у владельца."
+}
+
+private fun memberName(member: Member): String = member.displayName?.takeIf { it.isNotBlank() }
+    ?: member.email?.substringBefore("@")
+    ?: "Участник"
+
+@Composable
+private fun RemoveMemberDialog(
+    memberName: String,
+    entityType: ShareEntityType,
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit,
+) {
+    val palette = LocalKfPalette.current
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text("Удалить $memberName из ${entityTypeGenitive(entityType)}?")
+        },
+        text = {
+            Text(
+                text = "Доступ пропадёт, вернуть его можно новым приглашением.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = palette.muted,
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = onConfirm) {
+                Text("Удалить", color = palette.danger)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Отмена", color = palette.muted)
+            }
+        },
+    )
+}
+
+@Composable
+private fun LeaveDialog(
+    entityType: ShareEntityType,
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit,
+) {
+    val palette = LocalKfPalette.current
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("${leaveActionTitle(entityType)}?") },
+        text = {
+            Text(
+                text = leaveDialogMessage(entityType),
+                style = MaterialTheme.typography.bodyMedium,
+                color = palette.muted,
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = onConfirm) {
+                Text("Покинуть", color = palette.danger)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Отмена", color = palette.muted)
+            }
+        },
+    )
 }
 
 @Composable

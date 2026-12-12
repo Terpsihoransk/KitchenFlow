@@ -15,13 +15,22 @@ import ru.kitchenflow.core.domain.looksLikeEmail
 
 @Singleton
 class DemoSharingRepository @Inject constructor() : SharingRepository {
+    private var currentUid: String = OWNER_UID
+
     private val membersByType: Map<ShareEntityType, MutableStateFlow<List<Member>>> =
         ShareEntityType.entries.associateWith { MutableStateFlow(initialMembers()) }
 
     private val pendingInvites = MutableStateFlow<List<PendingInvite>>(emptyList())
 
-    internal constructor(initialInvites: List<PendingInvite>) : this() {
+    internal constructor(initialInvites: List<PendingInvite>) : this(initialInvites, OWNER_UID)
+
+    internal constructor(
+        initialInvites: List<PendingInvite>,
+        currentUid: String,
+    ) : this() {
+        this.currentUid = currentUid
         pendingInvites.value = initialInvites
+        membersByType.values.forEach { members -> members.value = initialMembers() }
     }
 
     override fun observeMembers(entityType: ShareEntityType): Flow<List<Member>> =
@@ -29,6 +38,9 @@ class DemoSharingRepository @Inject constructor() : SharingRepository {
 
     override fun observePendingInvites(): Flow<List<PendingInvite>> =
         pendingInvites.asStateFlow()
+
+    override suspend fun currentEntityId(entityType: ShareEntityType): String =
+        "demo_${entityType.name.lowercase()}"
 
     override suspend fun invite(
         entityType: ShareEntityType,
@@ -59,6 +71,36 @@ class DemoSharingRepository @Inject constructor() : SharingRepository {
         return Result.success(Unit)
     }
 
+    override suspend fun removeMember(
+        entityType: ShareEntityType,
+        entityId: String,
+        memberUid: String,
+    ): Result<Unit> {
+        val members = membersByType.getValue(entityType)
+        val me = members.value.firstOrNull { it.uid == currentUid }
+        if (me?.role != ShareRole.OWNER) {
+            return Result.failure(IllegalStateException("Удалять участников может только владелец"))
+        }
+        val target = members.value.firstOrNull { it.uid == memberUid }
+            ?: return Result.failure(IllegalStateException("Участник не найден"))
+        if (target.role == ShareRole.OWNER) {
+            return Result.failure(IllegalStateException("Владельца удалить нельзя"))
+        }
+        members.update { current -> current.filterNot { it.uid == memberUid } }
+        return Result.success(Unit)
+    }
+
+    override suspend fun leave(entityType: ShareEntityType): Result<Unit> {
+        val members = membersByType.getValue(entityType)
+        val me = members.value.firstOrNull { it.uid == currentUid }
+            ?: return Result.failure(IllegalStateException("Вы не участник"))
+        if (me.role == ShareRole.OWNER) {
+            return Result.failure(IllegalStateException("Владелец не может выйти"))
+        }
+        members.update { current -> current.filterNot { it.uid == currentUid } }
+        return Result.success(Unit)
+    }
+
     override suspend fun acceptInvite(inviteId: String): Result<Unit> {
         pendingInvites.update { invites -> invites.filterNot { it.id == inviteId } }
         return Result.success(Unit)
@@ -71,17 +113,23 @@ class DemoSharingRepository @Inject constructor() : SharingRepository {
 
     private fun initialMembers(): List<Member> = listOf(
         Member(
-            uid = "demo-owner",
+            uid = OWNER_UID,
             email = "you@example.com",
-            displayName = "Вы",
+            displayName = if (currentUid == OWNER_UID) "Вы" else "Анна",
             role = ShareRole.OWNER,
-            isCurrentUser = true,
+            isCurrentUser = currentUid == OWNER_UID,
         ),
         Member(
-            uid = "demo-editor",
+            uid = EDITOR_UID,
             email = "maxim@example.com",
-            displayName = "Максим",
+            displayName = if (currentUid == EDITOR_UID) "Вы" else "Максим",
             role = ShareRole.EDITOR,
+            isCurrentUser = currentUid == EDITOR_UID,
         ),
     )
+
+    private companion object {
+        const val OWNER_UID = "demo-owner"
+        const val EDITOR_UID = "demo-editor"
+    }
 }

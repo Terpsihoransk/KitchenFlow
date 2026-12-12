@@ -41,6 +41,56 @@ service cloud.firestore {
             && request.resource.data.memberProfiles == resource.data.memberProfiles);
     }
 
+    // Состав ролей может только уменьшиться: значения оставшихся ролей не меняются.
+    function rolesOnlyShrunk() {
+      return request.resource.data.roles.diff(resource.data.roles).addedKeys().size() == 0
+        && request.resource.data.roles.diff(resource.data.roles).changedKeys().size() == 0;
+    }
+
+    // Профили могут только исчезать: новые ключи и правка значений запрещены.
+    function profilesOnlyShrunk() {
+      return !('memberProfiles' in request.resource.data)
+        || (!('memberProfiles' in resource.data)
+            && request.resource.data.memberProfiles.size() == 0)
+        || ('memberProfiles' in resource.data
+            && request.resource.data.memberProfiles.diff(resource.data.memberProfiles).addedKeys().size() == 0
+            && request.resource.data.memberProfiles.diff(resource.data.memberProfiles).changedKeys().size() == 0);
+    }
+
+    // Владелец вычёркивает участников: состав только сокращается, владелец остаётся.
+    function ownerRemovedMembers() {
+      return isOwner(resource.data)
+        && request.resource.data.ownerUid == resource.data.ownerUid
+        && request.resource.data.deleted == resource.data.deleted
+        && resource.data.memberUids.toSet().hasAll(request.resource.data.memberUids.toSet())
+        && request.resource.data.ownerUid in request.resource.data.memberUids
+        && request.resource.data.roles[request.resource.data.ownerUid] == 'owner'
+        && rolesOnlyShrunk()
+        && profilesOnlyShrunk();
+    }
+
+    // Участник выходит сам: из memberUids, roles и memberProfiles уходит ровно его uid.
+    function selfLeave() {
+      return request.auth.uid in resource.data.memberUids
+        && request.auth.uid != resource.data.ownerUid
+        && request.resource.data.ownerUid == resource.data.ownerUid
+        && request.resource.data.deleted == resource.data.deleted
+        && request.resource.data.memberUids == resource.data.memberUids.removeAll([request.auth.uid])
+        && request.resource.data.roles.diff(resource.data.roles).addedKeys().size() == 0
+        && request.resource.data.roles.diff(resource.data.roles).changedKeys().size() == 0
+        && request.resource.data.roles.diff(resource.data.roles).removedKeys().hasOnly([request.auth.uid])
+        && request.resource.data.roles.diff(resource.data.roles).removedKeys().size() == 1
+        && (('memberProfiles' in resource.data)
+            ? ('memberProfiles' in request.resource.data
+                && request.resource.data.memberProfiles.diff(resource.data.memberProfiles).addedKeys().size() == 0
+                && request.resource.data.memberProfiles.diff(resource.data.memberProfiles).changedKeys().size() == 0
+                && request.resource.data.memberProfiles.diff(resource.data.memberProfiles).removedKeys().hasOnly([request.auth.uid]))
+            : (!('memberProfiles' in request.resource.data)
+                || request.resource.data.memberProfiles.size() == 0))
+        && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['memberUids', 'roles', 'memberProfiles', 'updatedAt']);
+    }
+
     function inviteExists(entityType, entityId) {
       return exists(/databases/$(database)/documents/invites/$(entityType + '_' + entityId + '_' + emailLower()));
     }
@@ -116,7 +166,9 @@ service cloud.firestore {
         && request.resource.data.ownerUid == request.auth.uid
         && request.resource.data.memberUids == [request.auth.uid];
       allow update: if (canEdit(resource.data) && membershipUntouched())
-        || selfJoin('LIST', listId);
+        || selfJoin('LIST', listId)
+        || ownerRemovedMembers()
+        || selfLeave();
       allow delete: if isOwner(resource.data);
 
       match /items/{itemId} {
@@ -135,7 +187,9 @@ service cloud.firestore {
         && request.resource.data.ownerUid == request.auth.uid
         && request.resource.data.memberUids == [request.auth.uid];
       allow update: if (canEdit(resource.data) && membershipUntouched())
-        || selfJoin('BASE', basketId);
+        || selfJoin('BASE', basketId)
+        || ownerRemovedMembers()
+        || selfLeave();
       allow delete: if isOwner(resource.data);
 
       match /items/{itemId} {
@@ -154,7 +208,9 @@ service cloud.firestore {
         && request.resource.data.ownerUid == request.auth.uid
         && request.resource.data.memberUids == [request.auth.uid];
       allow update: if (canEdit(resource.data) && membershipUntouched())
-        || selfJoin('PLAN', planId);
+        || selfJoin('PLAN', planId)
+        || ownerRemovedMembers()
+        || selfLeave();
       allow delete: if isOwner(resource.data);
 
       match /entries/{entryId} {
