@@ -57,7 +57,7 @@ Android-приложение для планирования покупок на
 
 Ориентир: P0 (MVP для семьи) — около 53 рабочих дней, релиз с полировкой и бетой — около 82 рабочих дней full-time. Детали и задачи: [`PLAN.md`](docs/PLAN.md), [`BACKLOG.md`](docs/BACKLOG.md).
 
-**Статус:** Sprint 0 — каркас, Sprint 1 — рецепты, Sprint 2 — покупки и база, Sprint 3 — Firestore-слой, Sprint 4 — план на неделю, Sprint 5 — агрегация и предпросмотр сборки, Sprint 6 — семья, приглашения и шеринг списка, базы и плана. Версия 0.9.0: debug APK 26,3 МБ, release APK 19,7 МБ, unit-тесты 56/56, правила Firestore 16/16. Firebase подключён: Google-вход, Firestore, план, офлайн-кэш, два устройства и приглашения проверены на реальном проекте `kitchenflow-1dca3`. Отчёты: [`SPRINT-0.md`](docs/SPRINT-0.md), [`SPRINT-1.md`](docs/SPRINT-1.md), [`SPRINT-2.md`](docs/SPRINT-2.md), [`SPRINT-3.md`](docs/SPRINT-3.md), [`SPRINT-4.md`](docs/SPRINT-4.md), [`SPRINT-5.md`](docs/SPRINT-5.md), [`SPRINT-6.md`](docs/SPRINT-6.md).
+**Статус:** Sprint 0 — каркас, Sprint 1 — рецепты, Sprint 2 — покупки и база, Sprint 3 — Firestore-слой, Sprint 4 — план на неделю, Sprint 5 — агрегация и предпросмотр сборки, Sprint 6 — семья, приглашения и шеринг списка, базы и плана. Версия 0.9.0: debug APK 26,3 МБ, release APK 19,7 МБ, unit-тесты 56/56, правила Firestore 18/18. Firebase подключён: Google-вход, Firestore, план, офлайн-кэш, два устройства и приглашения проверены на реальном проекте `kitchenflow-1dca3`. Отчёты: [`SPRINT-0.md`](docs/SPRINT-0.md), [`SPRINT-1.md`](docs/SPRINT-1.md), [`SPRINT-2.md`](docs/SPRINT-2.md), [`SPRINT-3.md`](docs/SPRINT-3.md), [`SPRINT-4.md`](docs/SPRINT-4.md), [`SPRINT-5.md`](docs/SPRINT-5.md), [`SPRINT-6.md`](docs/SPRINT-6.md).
 
 ## Мокап
 
