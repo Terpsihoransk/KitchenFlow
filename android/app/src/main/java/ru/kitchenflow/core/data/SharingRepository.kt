@@ -8,7 +8,11 @@ import ru.kitchenflow.core.domain.ShareEntityType
 import ru.kitchenflow.core.domain.ShareRole
 
 interface SharingRepository {
-    fun observeMembers(entityType: ShareEntityType): Flow<List<Member>>
+    /**
+     * Участники конкретной сущности. Если [entityId] не передан, берётся самая свежая
+     * сущность, где текущий пользователь состоит в memberUids.
+     */
+    fun observeMembers(entityType: ShareEntityType, entityId: String? = null): Flow<List<Member>>
 
     fun observePendingInvites(): Flow<List<PendingInvite>>
 
@@ -18,6 +22,7 @@ interface SharingRepository {
 
     suspend fun invite(
         entityType: ShareEntityType,
+        entityId: String? = null,
         email: String,
         role: ShareRole,
     ): Result<Unit>

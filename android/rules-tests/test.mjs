@@ -53,6 +53,7 @@ const strangerDb = testEnv.authenticatedContext("stranger", stranger).firestore(
 const thirdDb = testEnv.authenticatedContext("third", third).firestore();
 
 const listId = "list_owner";
+const recipeId = "recipe_owner";
 
 const inviteDoc = (fromEmail, fromName, role = "editor", expiresAt = inDays(14)) => ({
   entityType: "LIST",
@@ -88,6 +89,17 @@ async function reset() {
       createdAt: now(),
       updatedAt: now(),
     });
+    await setDoc(doc(db, "recipes", recipeId), {
+      ownerUid: "owner",
+      memberUids: ["owner"],
+      roles: { owner: "owner" },
+      title: "Омлет",
+      servings: 2,
+      dishGroup: "BREAKFAST",
+      deleted: false,
+      createdAt: now(),
+      updatedAt: now(),
+    });
   });
 }
 
@@ -101,6 +113,21 @@ const inviteFor = (email, role = "editor") => {
   const data = inviteDoc(owner.email, "Владелец", role);
   return { ...data, toEmailLower: email };
 };
+
+const recipeInviteFor = (email, role = "editor") => ({
+  entityType: "RECIPE",
+  entityId: recipeId,
+  toEmailLower: email,
+  toUid: null,
+  role,
+  fromUid: "owner",
+  fromEmail: owner.email,
+  fromName: "Владелец",
+  status: "PENDING",
+  createdAt: now(),
+  updatedAt: now(),
+  expiresAt: inDays(14),
+});
 
 // Вступление по приглашению: тот же batch, что делает клиент при «Принять».
 async function joinList(db, uid, user, role = "editor", displayName = "Участник") {
@@ -532,6 +559,71 @@ test("владелец не может выйти", async () => {
     updatedAt: now(),
   });
   await assertFails(batch.commit());
+});
+
+test("владелец приглашает в рецепт", async () => {
+  await reset();
+  await assertSucceeds(
+    setDoc(
+      doc(ownerDb, "invites", `RECIPE_${recipeId}_${guest.email}`),
+      recipeInviteFor(guest.email),
+    ),
+  );
+});
+
+test("чужой не может пригласить в чужой рецепт", async () => {
+  await reset();
+  await assertFails(
+    setDoc(doc(thirdDb, "invites", `RECIPE_${recipeId}_${guest.email}`), {
+      ...recipeInviteFor(guest.email),
+      fromUid: "third",
+      fromEmail: third.email,
+    }),
+  );
+});
+
+test("приглашённый читает рецепт до принятия", async () => {
+  await reset();
+  await setDoc(
+    doc(ownerDb, "invites", `RECIPE_${recipeId}_${guest.email}`),
+    recipeInviteFor(guest.email),
+  );
+
+  const recipe = await assertSucceeds(getDocFromServer(doc(guestDb, "recipes", recipeId)));
+  if (recipe.data().title !== "Омлет") throw new Error("Рецепт не прочитан");
+});
+
+test("чужой не читает рецепт", async () => {
+  await reset();
+  await assertFails(getDocFromServer(doc(strangerDb, "recipes", recipeId)));
+});
+
+test("после принятия приглашённый видит рецепт", async () => {
+  await reset();
+  const inviteId = `RECIPE_${recipeId}_${guest.email}`;
+  await setDoc(doc(ownerDb, "invites", inviteId), recipeInviteFor(guest.email, "viewer"));
+
+  const batch = writeBatch(guestDb);
+  batch.update(doc(guestDb, "recipes", recipeId), {
+    memberUids: arrayUnion("guest"),
+    "roles.guest": "viewer",
+    "memberProfiles.guest": { email: guest.email, displayName: "Гость" },
+    "memberProfiles.owner": { email: owner.email, displayName: "Владелец" },
+    updatedAt: now(),
+  });
+  batch.update(doc(guestDb, "invites", inviteId), {
+    status: "ACCEPTED",
+    toUid: "guest",
+    updatedAt: now(),
+  });
+  await assertSucceeds(batch.commit());
+
+  const visible = await assertSucceeds(
+    getDocs(
+      query(collection(guestDb, "recipes"), where("memberUids", "array-contains", "guest")),
+    ),
+  );
+  if (visible.size !== 1) throw new Error(`Ожидался 1 рецепт, получено ${visible.size}`);
 });
 
 let failed = 0;

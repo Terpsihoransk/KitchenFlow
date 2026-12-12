@@ -1,17 +1,14 @@
 package ru.kitchenflow.feature.family
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -25,15 +22,21 @@ import ru.kitchenflow.core.domain.looksLikeEmail
 
 @HiltViewModel
 class FamilyViewModel @Inject constructor(
+    savedStateHandle: SavedStateHandle,
     private val sharingRepository: SharingRepository,
 ) : ViewModel() {
 
-    private val _selectedEntity = MutableStateFlow(ShareEntityType.LIST)
-    val selectedEntity: StateFlow<ShareEntityType> = _selectedEntity.asStateFlow()
+    /** Сущность, к которой пришли из кнопки «Поделиться». По умолчанию — активный список. */
+    val entityType: ShareEntityType = savedStateHandle.get<String>(ARG_ENTITY_TYPE)
+        ?.takeIf { it.isNotBlank() }
+        ?.let { value -> runCatching { ShareEntityType.valueOf(value) }.getOrNull() }
+        ?: ShareEntityType.LIST
 
-    @OptIn(ExperimentalCoroutinesApi::class)
-    val members: StateFlow<List<Member>> = selectedEntity
-        .flatMapLatest { sharingRepository.observeMembers(it) }
+    val entityId: String? = savedStateHandle.get<String>(ARG_ENTITY_ID)
+        ?.takeIf { it.isNotBlank() }
+
+    val members: StateFlow<List<Member>> = sharingRepository
+        .observeMembers(entityType, entityId)
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5_000),
@@ -59,16 +62,6 @@ class FamilyViewModel @Inject constructor(
     private val _events = Channel<String>(Channel.BUFFERED)
     val events: Flow<String> = _events.receiveAsFlow()
 
-    fun selectEntity(type: ShareEntityType) {
-        if (
-            type == ShareEntityType.LIST ||
-            type == ShareEntityType.BASE ||
-            type == ShareEntityType.PLAN
-        ) {
-            _selectedEntity.value = type
-        }
-    }
-
     fun invite(email: String, role: ShareRole) {
         val normalized = email.trim().lowercase()
         if (!normalized.looksLikeEmail()) {
@@ -76,7 +69,7 @@ class FamilyViewModel @Inject constructor(
             return
         }
         viewModelScope.launch {
-            sharingRepository.invite(selectedEntity.value, normalized, role).fold(
+            sharingRepository.invite(entityType, entityId, normalized, role).fold(
                 onSuccess = { _events.send("Приглашение отправлено") },
                 onFailure = { error ->
                     _events.send(error.message ?: "Не удалось отправить приглашение")
@@ -97,13 +90,12 @@ class FamilyViewModel @Inject constructor(
 
     fun removeMember(member: Member) {
         viewModelScope.launch {
-            val entityType = selectedEntity.value
-            val entityId = sharingRepository.currentEntityId(entityType)
-            if (entityId == null) {
+            val targetId = entityId ?: sharingRepository.currentEntityId(entityType)
+            if (targetId == null) {
                 _events.send(missingEntityMessage(entityType))
                 return@launch
             }
-            sharingRepository.removeMember(entityType, entityId, member.uid)
+            sharingRepository.removeMember(entityType, targetId, member.uid)
                 .onSuccess { _events.send("Участник удалён") }
                 .onFailure { error ->
                     _events.send(error.message ?: "Не удалось удалить участника")
@@ -113,7 +105,6 @@ class FamilyViewModel @Inject constructor(
 
     fun leave() {
         viewModelScope.launch {
-            val entityType = selectedEntity.value
             sharingRepository.leave(entityType)
                 .onSuccess { _events.send(leaveMessage(entityType)) }
                 .onFailure { error ->
@@ -126,12 +117,14 @@ class FamilyViewModel @Inject constructor(
         ShareEntityType.LIST -> "Сначала создайте список"
         ShareEntityType.BASE -> "Сначала откройте «Базу»"
         ShareEntityType.PLAN -> "Сначала откройте «План»"
+        ShareEntityType.RECIPE -> "Сначала откройте рецепт"
     }
 
     private fun leaveMessage(entityType: ShareEntityType): String = when (entityType) {
         ShareEntityType.LIST -> "Вы вышли из списка"
         ShareEntityType.BASE -> "Вы вышли из базы"
         ShareEntityType.PLAN -> "Вы вышли из плана"
+        ShareEntityType.RECIPE -> "Вы вышли из рецепта"
     }
 
     fun declineInvite(inviteId: String) {
@@ -152,5 +145,10 @@ class FamilyViewModel @Inject constructor(
                     _events.send(error.message ?: "Не удалось отменить приглашение")
                 }
         }
+    }
+
+    private companion object {
+        const val ARG_ENTITY_TYPE = "entityType"
+        const val ARG_ENTITY_ID = "entityId"
     }
 }

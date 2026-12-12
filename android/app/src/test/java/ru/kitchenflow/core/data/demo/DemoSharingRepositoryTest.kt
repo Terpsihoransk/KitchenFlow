@@ -1,4 +1,4 @@
-package ru.kitchenflow.core.data.demo
+﻿package ru.kitchenflow.core.data.demo
 
 import java.time.Instant
 import kotlinx.coroutines.flow.first
@@ -15,7 +15,7 @@ class DemoSharingRepositoryTest {
     @Test
     fun `demo family has an owner and an editor`() = runBlocking {
         val repository = DemoSharingRepository()
-        val members = repository.observeMembers(ShareEntityType.LIST).first()
+        val members = repository.observeMembers(ShareEntityType.LIST, null).first()
 
         assertEquals(2, members.size)
         assertEquals(ShareRole.OWNER, members.first().role)
@@ -27,9 +27,9 @@ class DemoSharingRepositoryTest {
         val repository = DemoSharingRepository()
 
         assertTrue(
-            repository.invite(ShareEntityType.LIST, "olga@example.com", ShareRole.VIEWER).isSuccess,
+            repository.invite(ShareEntityType.LIST, null, "olga@example.com", ShareRole.VIEWER).isSuccess,
         )
-        val members = repository.observeMembers(ShareEntityType.LIST).first()
+        val members = repository.observeMembers(ShareEntityType.LIST, null).first()
 
         val added = members.first { it.email == "olga@example.com" }
         assertEquals(ShareRole.VIEWER, added.role)
@@ -40,9 +40,9 @@ class DemoSharingRepositoryTest {
         val repository = DemoSharingRepository()
 
         assertTrue(
-            repository.invite(ShareEntityType.LIST, "maxim@example.com", ShareRole.VIEWER).isSuccess,
+            repository.invite(ShareEntityType.LIST, null, "maxim@example.com", ShareRole.VIEWER).isSuccess,
         )
-        val members = repository.observeMembers(ShareEntityType.LIST).first()
+        val members = repository.observeMembers(ShareEntityType.LIST, null).first()
 
         assertEquals(1, members.count { it.email == "maxim@example.com" })
         assertEquals(
@@ -55,17 +55,17 @@ class DemoSharingRepositoryTest {
     fun `invite rejects an empty email and the owner role`() = runBlocking {
         val repository = DemoSharingRepository()
 
-        assertTrue(repository.invite(ShareEntityType.LIST, "  ", ShareRole.VIEWER).isFailure)
-        assertTrue(repository.invite(ShareEntityType.LIST, "maxim@", ShareRole.VIEWER).isFailure)
+        assertTrue(repository.invite(ShareEntityType.LIST, null, "  ", ShareRole.VIEWER).isFailure)
+        assertTrue(repository.invite(ShareEntityType.LIST, null, "maxim@", ShareRole.VIEWER).isFailure)
         assertTrue(
-            repository.invite(ShareEntityType.LIST, "olga@example.com", ShareRole.OWNER).isFailure,
+            repository.invite(ShareEntityType.LIST, null, "olga@example.com", ShareRole.OWNER).isFailure,
         )
     }
 
     @Test
     fun `base basket starts with its own owner and editor`() = runBlocking {
         val repository = DemoSharingRepository()
-        val members = repository.observeMembers(ShareEntityType.BASE).first()
+        val members = repository.observeMembers(ShareEntityType.BASE, null).first()
 
         assertEquals(2, members.size)
         assertEquals(ShareRole.OWNER, members.first().role)
@@ -77,10 +77,10 @@ class DemoSharingRepositoryTest {
         val repository = DemoSharingRepository()
 
         assertTrue(
-            repository.invite(ShareEntityType.BASE, "olga@example.com", ShareRole.VIEWER).isSuccess,
+            repository.invite(ShareEntityType.BASE, null, "olga@example.com", ShareRole.VIEWER).isSuccess,
         )
-        val baseMembers = repository.observeMembers(ShareEntityType.BASE).first()
-        val listMembers = repository.observeMembers(ShareEntityType.LIST).first()
+        val baseMembers = repository.observeMembers(ShareEntityType.BASE, null).first()
+        val listMembers = repository.observeMembers(ShareEntityType.LIST, null).first()
 
         assertEquals(3, baseMembers.size)
         assertEquals(
@@ -89,6 +89,58 @@ class DemoSharingRepositoryTest {
         )
         assertEquals(2, listMembers.size)
         assertTrue(listMembers.none { it.email == "olga@example.com" })
+    }
+
+    @Test
+    fun `recipe members are stored apart from the shopping list`() = runBlocking {
+        val repository = DemoSharingRepository()
+
+        assertTrue(
+            repository.invite(
+                ShareEntityType.RECIPE,
+                "recipe_1",
+                "olga@example.com",
+                ShareRole.VIEWER,
+            ).isSuccess,
+        )
+        val recipeMembers = repository.observeMembers(ShareEntityType.RECIPE, "recipe_1").first()
+        val listMembers = repository.observeMembers(ShareEntityType.LIST, null).first()
+
+        assertEquals(3, recipeMembers.size)
+        assertEquals(
+            ShareRole.VIEWER,
+            recipeMembers.first { it.email == "olga@example.com" }.role,
+        )
+        assertEquals(2, listMembers.size)
+        assertTrue(listMembers.none { it.email == "olga@example.com" })
+    }
+
+    @Test
+    fun `recipe starts with its own owner and editor`() = runBlocking {
+        val repository = DemoSharingRepository()
+        val members = repository.observeMembers(ShareEntityType.RECIPE, "recipe_1").first()
+
+        assertEquals(2, members.size)
+        assertEquals(ShareRole.OWNER, members.first().role)
+        assertTrue(members.any { it.role == ShareRole.EDITOR })
+    }
+
+    @Test
+    fun `editor can leave the shared recipe`() = runBlocking {
+        val repository = DemoSharingRepository(emptyList(), "demo-editor")
+
+        assertTrue(repository.leave(ShareEntityType.RECIPE).isSuccess)
+
+        val members = repository.observeMembers(ShareEntityType.RECIPE, "recipe_1").first()
+        assertEquals(1, members.size)
+        assertEquals(ShareRole.OWNER, members.first().role)
+    }
+
+    @Test
+    fun `share roles are named family and friends`() {
+        assertEquals("Владелец", ShareRole.OWNER.title)
+        assertEquals("Семья", ShareRole.EDITOR.title)
+        assertEquals("Друзья", ShareRole.VIEWER.title)
     }
 
     @Test
@@ -106,7 +158,7 @@ class DemoSharingRepositoryTest {
         assertTrue(repository.acceptInvite(invite.id).isSuccess)
 
         assertTrue(repository.observePendingInvites().first().isEmpty())
-        assertEquals(2, repository.observeMembers(ShareEntityType.LIST).first().size)
+        assertEquals(2, repository.observeMembers(ShareEntityType.LIST, null).first().size)
     }
 
     @Test
@@ -117,18 +169,18 @@ class DemoSharingRepositoryTest {
         assertTrue(repository.declineInvite(invite.id).isSuccess)
 
         assertTrue(repository.observePendingInvites().first().isEmpty())
-        assertEquals(2, repository.observeMembers(ShareEntityType.LIST).first().size)
+        assertEquals(2, repository.observeMembers(ShareEntityType.LIST, null).first().size)
     }
 
     @Test
     fun `owner removes an editor from the list`() = runBlocking {
         val repository = DemoSharingRepository()
-        val editor = repository.observeMembers(ShareEntityType.LIST).first()
+        val editor = repository.observeMembers(ShareEntityType.LIST, null).first()
             .first { it.role == ShareRole.EDITOR }
 
         assertTrue(repository.removeMember(ShareEntityType.LIST, "demo_list", editor.uid).isSuccess)
 
-        val members = repository.observeMembers(ShareEntityType.LIST).first()
+        val members = repository.observeMembers(ShareEntityType.LIST, null).first()
         assertEquals(1, members.size)
         assertTrue(members.none { it.uid == editor.uid })
     }
@@ -136,24 +188,24 @@ class DemoSharingRepositoryTest {
     @Test
     fun `owner cannot be removed`() = runBlocking {
         val repository = DemoSharingRepository()
-        val owner = repository.observeMembers(ShareEntityType.LIST).first()
+        val owner = repository.observeMembers(ShareEntityType.LIST, null).first()
             .first { it.role == ShareRole.OWNER }
 
         assertTrue(repository.removeMember(ShareEntityType.LIST, "demo_list", owner.uid).isFailure)
-        assertEquals(2, repository.observeMembers(ShareEntityType.LIST).first().size)
+        assertEquals(2, repository.observeMembers(ShareEntityType.LIST, null).first().size)
     }
 
     @Test
     fun `editor cannot remove another member`() = runBlocking {
         val repository = DemoSharingRepository(emptyList(), "demo-editor")
         assertTrue(
-            repository.invite(ShareEntityType.LIST, "olga@example.com", ShareRole.VIEWER).isSuccess,
+            repository.invite(ShareEntityType.LIST, null, "olga@example.com", ShareRole.VIEWER).isSuccess,
         )
-        val viewer = repository.observeMembers(ShareEntityType.LIST).first()
+        val viewer = repository.observeMembers(ShareEntityType.LIST, null).first()
             .first { it.email == "olga@example.com" }
 
         assertTrue(repository.removeMember(ShareEntityType.LIST, "demo_list", viewer.uid).isFailure)
-        assertEquals(3, repository.observeMembers(ShareEntityType.LIST).first().size)
+        assertEquals(3, repository.observeMembers(ShareEntityType.LIST, null).first().size)
     }
 
     @Test
@@ -162,7 +214,7 @@ class DemoSharingRepositoryTest {
 
         assertTrue(repository.leave(ShareEntityType.LIST).isSuccess)
 
-        val members = repository.observeMembers(ShareEntityType.LIST).first()
+        val members = repository.observeMembers(ShareEntityType.LIST, null).first()
         assertEquals(1, members.size)
         assertEquals(ShareRole.OWNER, members.first().role)
     }
@@ -172,7 +224,7 @@ class DemoSharingRepositoryTest {
         val repository = DemoSharingRepository()
 
         assertTrue(repository.leave(ShareEntityType.LIST).isFailure)
-        assertEquals(2, repository.observeMembers(ShareEntityType.LIST).first().size)
+        assertEquals(2, repository.observeMembers(ShareEntityType.LIST, null).first().size)
     }
 
     @Test

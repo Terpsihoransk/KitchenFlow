@@ -42,8 +42,10 @@ class DemoSharingRepository @Inject constructor() : SharingRepository {
         membersByType.values.forEach { members -> members.value = initialMembers() }
     }
 
-    override fun observeMembers(entityType: ShareEntityType): Flow<List<Member>> =
-        membersByType.getValue(entityType).asStateFlow()
+    override fun observeMembers(
+        entityType: ShareEntityType,
+        entityId: String?,
+    ): Flow<List<Member>> = membersByType.getValue(entityType).asStateFlow()
 
     override fun observePendingInvites(): Flow<List<PendingInvite>> =
         pendingInvites.asStateFlow()
@@ -56,6 +58,7 @@ class DemoSharingRepository @Inject constructor() : SharingRepository {
 
     override suspend fun invite(
         entityType: ShareEntityType,
+        entityId: String?,
         email: String,
         role: ShareRole,
     ): Result<Unit> {

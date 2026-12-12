@@ -14,9 +14,11 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import ru.kitchenflow.core.data.BaseBasketRepository
+import ru.kitchenflow.core.data.SharingRepository
 import ru.kitchenflow.core.domain.BaseItem
 import ru.kitchenflow.core.domain.Category
 import ru.kitchenflow.core.domain.ProductNameNormalizer
+import ru.kitchenflow.core.domain.ShareEntityType
 import ru.kitchenflow.core.domain.Unit
 
 data class BaseBasketUiState(
@@ -29,6 +31,7 @@ data class BaseBasketUiState(
 @HiltViewModel
 class BaseBasketViewModel @Inject constructor(
     private val repository: BaseBasketRepository,
+    private val sharingRepository: SharingRepository,
 ) : ViewModel() {
 
     private val _events = MutableSharedFlow<String>(extraBufferCapacity = 1)
@@ -84,4 +87,9 @@ class BaseBasketViewModel @Inject constructor(
             repository.delete(id).onFailure { _events.emit("Не удалось удалить продукт") }
         }
     }
+
+    /** id текущей базы для перехода в «Семью»; null — репозиторий найдёт базу по членству. */
+    suspend fun currentEntityId(): String? = runCatching {
+        sharingRepository.currentEntityId(ShareEntityType.BASE)
+    }.getOrNull()
 }
