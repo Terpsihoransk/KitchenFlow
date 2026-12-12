@@ -25,7 +25,9 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -102,26 +104,61 @@ fun ListScreen(
                         color = palette.muted,
                     )
                 }
-                Surface(
-                    onClick = { onSoon("Шеринг списка появится в следующем шаге") },
-                    color = palette.surface,
-                    shape = RoundedCornerShape(12.dp),
-                    border = BorderStroke(1.dp, palette.border),
-                    modifier = Modifier.size(40.dp),
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            painter = painterResource(R.drawable.ic_share),
-                            contentDescription = "Поделиться",
-                            tint = palette.ink,
-                            modifier = Modifier.size(18.dp),
-                        )
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Surface(
+                        onClick = { if (!state.refreshing) viewModel.refresh() },
+                        color = palette.surface,
+                        shape = RoundedCornerShape(12.dp),
+                        border = BorderStroke(1.dp, palette.border),
+                        modifier = Modifier.size(40.dp),
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            if (state.refreshing) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(18.dp),
+                                    strokeWidth = 2.dp,
+                                    color = palette.accent,
+                                )
+                            } else {
+                                Icon(
+                                    imageVector = Icons.Outlined.Refresh,
+                                    contentDescription = "Синхронизировать",
+                                    tint = palette.ink,
+                                    modifier = Modifier.size(19.dp),
+                                )
+                            }
+                        }
+                    }
+                    Surface(
+                        onClick = { onSoon("Шеринг списка появится в следующем шаге") },
+                        color = palette.surface,
+                        shape = RoundedCornerShape(12.dp),
+                        border = BorderStroke(1.dp, palette.border),
+                        modifier = Modifier.size(40.dp),
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_share),
+                                contentDescription = "Поделиться",
+                                tint = palette.ink,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
                     }
                 }
             }
 
             val list = state.list
-            if (list == null || list.items.isEmpty()) {
+            if (state.loading && list == null) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    CircularProgressIndicator(color = palette.accent)
+                }
+            } else if (list == null || list.items.isEmpty()) {
                 KfEmptyState(
                     icon = R.drawable.ic_basket,
                     title = "Список пуст",
@@ -133,7 +170,7 @@ fun ListScreen(
                         .weight(1f),
                 )
             } else {
-                ProgressCard(list)
+                ProgressCard(list, state.refreshing)
                 LazyRow(
                     contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -258,7 +295,7 @@ fun ListScreen(
 }
 
 @Composable
-private fun ProgressCard(list: ShoppingList) {
+private fun ProgressCard(list: ShoppingList, refreshing: Boolean) {
     val palette = LocalKfPalette.current
     Surface(
         modifier = Modifier
@@ -308,7 +345,7 @@ private fun ProgressCard(list: ShoppingList) {
                     modifier = Modifier.weight(1f),
                 )
                 Text(
-                    text = "Синхронизировано",
+                    text = if (refreshing) "Синхронизация…" else "Синхронизировано",
                     style = MaterialTheme.typography.bodySmall,
                     color = palette.muted2,
                 )

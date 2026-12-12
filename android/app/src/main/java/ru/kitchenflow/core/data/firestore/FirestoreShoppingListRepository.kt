@@ -6,6 +6,7 @@ import com.google.firebase.Timestamp
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.ListenerRegistration
+import com.google.firebase.firestore.Source
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -179,6 +180,18 @@ class FirestoreShoppingListRepository @Inject constructor(
             batch.update(listRef, mapOf("updatedAt" to now))
             batch.commit().await()
             merged.addedCount
+        }
+    }
+
+    override suspend fun refresh(): Result<kotlin.Unit> {
+        val db = firestore ?: return Result.failure(IllegalStateException("Firebase не настроен"))
+        val uid = currentUid() ?: return Result.failure(IllegalStateException("Нет пользователя"))
+        return runCatching {
+            val currentListId = ensureList(db, uid)
+            val listRef = db.collection(LISTS).document(currentListId)
+            listRef.get(Source.SERVER).await()
+            listRef.collection(ITEMS).whereEqualTo("deleted", false).get(Source.SERVER).await()
+            kotlin.Unit
         }
     }
 

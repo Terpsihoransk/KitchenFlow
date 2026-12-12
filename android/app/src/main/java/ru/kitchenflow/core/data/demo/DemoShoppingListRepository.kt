@@ -85,6 +85,8 @@ class DemoShoppingListRepository @Inject constructor() : ShoppingListRepository 
         return Result.success(added)
     }
 
+    override suspend fun refresh(): Result<kotlin.Unit> = Result.success(kotlin.Unit)
+
     override suspend fun applyPreview(preview: ShoppingListPreview): Result<kotlin.Unit> {
         val current = state.value ?: emptyShoppingList()
         val updates = preview.toUpdate

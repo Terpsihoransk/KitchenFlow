@@ -15,4 +15,5 @@ interface ShoppingListRepository {
     suspend fun deleteItem(itemId: String): Result<kotlin.Unit>
     suspend fun addRecipe(recipe: Recipe, servings: Int): Result<Int>
     suspend fun applyPreview(preview: ShoppingListPreview): Result<kotlin.Unit>
+    suspend fun refresh(): Result<kotlin.Unit>
 }

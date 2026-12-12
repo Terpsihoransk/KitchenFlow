@@ -70,4 +70,7 @@ class ShoppingListRepositoryRouter @Inject constructor(
         } else {
             demo.applyPreview(preview)
         }
+
+    override suspend fun refresh(): Result<kotlin.Unit> =
+        if (useFirestore.first()) firestore.refresh() else demo.refresh()
 }
