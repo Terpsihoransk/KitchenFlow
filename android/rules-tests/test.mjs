@@ -143,6 +143,54 @@ test("приглашённый вступает в список и получа�
   if (list.data().roles.guest !== "editor") throw new Error("Роль не записана");
 });
 
+test("приглашённый может отклонить своё приглашение", async () => {
+  await reset();
+  const inviteId = `LIST_${listId}_${guest.email}`;
+  await setDoc(doc(ownerDb, "invites", inviteId), inviteDoc(owner.email, "Владелец"));
+
+  await assertSucceeds(
+    updateDoc(doc(guestDb, "invites", inviteId), {
+      status: "DECLINED",
+      updatedAt: now(),
+    }),
+  );
+});
+
+test("отклонённое приглашение нельзя принять", async () => {
+  await reset();
+  const inviteId = `LIST_${listId}_${guest.email}`;
+  await seedInvite(inviteId, {
+    ...inviteDoc(owner.email, "Владелец"),
+    status: "DECLINED",
+  });
+
+  const batch = writeBatch(guestDb);
+  batch.update(doc(guestDb, "lists", listId), {
+    memberUids: arrayUnion("guest"),
+    "roles.guest": "editor",
+    updatedAt: now(),
+  });
+  batch.update(doc(guestDb, "invites", inviteId), {
+    status: "ACCEPTED",
+    toUid: "guest",
+    updatedAt: now(),
+  });
+  await assertFails(batch.commit());
+});
+
+test("чужой не может отклонить чужое приглашение", async () => {
+  await reset();
+  const inviteId = `LIST_${listId}_${guest.email}`;
+  await setDoc(doc(ownerDb, "invites", inviteId), inviteDoc(owner.email, "Владелец"));
+
+  await assertFails(
+    updateDoc(doc(strangerDb, "invites", inviteId), {
+      status: "DECLINED",
+      updatedAt: now(),
+    }),
+  );
+});
+
 test("без приглашения вступить нельзя", async () => {
   await reset();
   await assertFails(

@@ -1,5 +1,7 @@
 package ru.kitchenflow.core.domain
 
+import java.time.Instant
+
 enum class ShareEntityType {
     LIST,
     BASE,
@@ -18,6 +20,16 @@ data class Member(
     val displayName: String? = null,
     val role: ShareRole = ShareRole.VIEWER,
     val isCurrentUser: Boolean = false,
+)
+
+data class PendingInvite(
+    val id: String,
+    val entityType: ShareEntityType,
+    val entityId: String,
+    val fromName: String?,
+    val fromEmail: String?,
+    val role: ShareRole,
+    val createdAt: Instant?,
 )
 
 private val EMAIL_PATTERN = Regex("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$")

@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import ru.kitchenflow.core.data.SharingRepository
 import ru.kitchenflow.core.domain.Member
+import ru.kitchenflow.core.domain.PendingInvite
 import ru.kitchenflow.core.domain.ShareEntityType
 import ru.kitchenflow.core.domain.ShareRole
 import ru.kitchenflow.core.domain.looksLikeEmail
@@ -32,8 +33,17 @@ class DemoSharingRepository @Inject constructor() : SharingRepository {
         ),
     )
 
+    private val pendingInvites = MutableStateFlow<List<PendingInvite>>(emptyList())
+
+    internal constructor(initialInvites: List<PendingInvite>) : this() {
+        pendingInvites.value = initialInvites
+    }
+
     override fun observeMembers(entityType: ShareEntityType): Flow<List<Member>> =
         members.asStateFlow()
+
+    override fun observePendingInvites(): Flow<List<PendingInvite>> =
+        pendingInvites.asStateFlow()
 
     override suspend fun invite(
         entityType: ShareEntityType,
@@ -64,5 +74,13 @@ class DemoSharingRepository @Inject constructor() : SharingRepository {
         return Result.success(Unit)
     }
 
-    override suspend fun acceptPendingInvites(): Result<Int> = Result.success(0)
+    override suspend fun acceptInvite(inviteId: String): Result<Unit> {
+        pendingInvites.update { invites -> invites.filterNot { it.id == inviteId } }
+        return Result.success(Unit)
+    }
+
+    override suspend fun declineInvite(inviteId: String): Result<Unit> {
+        pendingInvites.update { invites -> invites.filterNot { it.id == inviteId } }
+        return Result.success(Unit)
+    }
 }

@@ -1,10 +1,12 @@
 package ru.kitchenflow.core.data.demo
 
+import java.time.Instant
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import ru.kitchenflow.core.domain.PendingInvite
 import ru.kitchenflow.core.domain.ShareEntityType
 import ru.kitchenflow.core.domain.ShareRole
 
@@ -60,9 +62,41 @@ class DemoSharingRepositoryTest {
     }
 
     @Test
-    fun `accepting invites is a no-op in demo mode`() = runBlocking {
+    fun `pending invites start empty in demo mode`() = runBlocking {
         val repository = DemoSharingRepository()
 
-        assertEquals(0, repository.acceptPendingInvites().getOrThrow())
+        assertTrue(repository.observePendingInvites().first().isEmpty())
     }
+
+    @Test
+    fun `accepting an invite removes it from the pending list`() = runBlocking {
+        val invite = sampleInvite()
+        val repository = DemoSharingRepository(listOf(invite))
+
+        assertTrue(repository.acceptInvite(invite.id).isSuccess)
+
+        assertTrue(repository.observePendingInvites().first().isEmpty())
+        assertEquals(2, repository.observeMembers(ShareEntityType.LIST).first().size)
+    }
+
+    @Test
+    fun `declining an invite removes it and adds no members`() = runBlocking {
+        val invite = sampleInvite()
+        val repository = DemoSharingRepository(listOf(invite))
+
+        assertTrue(repository.declineInvite(invite.id).isSuccess)
+
+        assertTrue(repository.observePendingInvites().first().isEmpty())
+        assertEquals(2, repository.observeMembers(ShareEntityType.LIST).first().size)
+    }
+
+    private fun sampleInvite() = PendingInvite(
+        id = "LIST_list_demo_olga@example.com",
+        entityType = ShareEntityType.LIST,
+        entityId = "list_demo",
+        fromName = "Максим",
+        fromEmail = "maxim@example.com",
+        role = ShareRole.EDITOR,
+        createdAt = Instant.parse("2026-12-12T10:00:00Z"),
+    )
 }

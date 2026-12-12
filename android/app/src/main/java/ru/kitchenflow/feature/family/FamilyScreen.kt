@@ -48,10 +48,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ru.kitchenflow.R
 import ru.kitchenflow.core.auth.Account
 import ru.kitchenflow.core.designsystem.KfIconTile
+import ru.kitchenflow.core.designsystem.KfPrimaryButton
 import ru.kitchenflow.core.designsystem.KfSecondaryButton
 import ru.kitchenflow.core.designsystem.KfTag
 import ru.kitchenflow.core.designsystem.LocalKfPalette
 import ru.kitchenflow.core.domain.Member
+import ru.kitchenflow.core.domain.PendingInvite
+import ru.kitchenflow.core.domain.ShareEntityType
 import ru.kitchenflow.core.domain.ShareRole
 import ru.kitchenflow.core.domain.looksLikeEmail
 
@@ -66,14 +69,11 @@ fun FamilyScreen(
 ) {
     val palette = LocalKfPalette.current
     val members by viewModel.members.collectAsStateWithLifecycle()
+    val pendingInvites by viewModel.pendingInvites.collectAsStateWithLifecycle()
     var showInvite by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         viewModel.events.collect { message -> onSoon(message) }
-    }
-
-    LaunchedEffect(Unit) {
-        viewModel.acceptInvites()
     }
 
     Column(
@@ -97,6 +97,23 @@ fun FamilyScreen(
         AccountCard(account = account, isDemo = isDemo)
 
         Spacer(Modifier.height(18.dp))
+        if (pendingInvites.isNotEmpty()) {
+            Text(
+                text = "ПРИГЛАШЕНИЯ",
+                style = MaterialTheme.typography.labelSmall,
+                color = palette.muted,
+            )
+            Spacer(Modifier.height(8.dp))
+            pendingInvites.forEach { invite ->
+                PendingInviteCard(
+                    invite = invite,
+                    onAccept = { viewModel.acceptInvite(invite.id) },
+                    onDecline = { viewModel.declineInvite(invite.id) },
+                )
+                Spacer(Modifier.height(8.dp))
+            }
+            Spacer(Modifier.height(6.dp))
+        }
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
@@ -278,14 +295,94 @@ private fun MemberRow(member: Member) {
                 }
             }
             Spacer(Modifier.width(8.dp))
-            val (background, color) = when (member.role) {
-                ShareRole.OWNER -> palette.tagSage to palette.tagSageInk
-                ShareRole.EDITOR -> palette.tagSky to palette.tagSkyInk
-                ShareRole.VIEWER -> palette.tagNeutral to palette.tagNeutralInk
-            }
-            KfTag(text = member.role.title, background = background, color = color)
+            RoleTag(member.role)
         }
     }
+}
+
+@Composable
+private fun PendingInviteCard(
+    invite: PendingInvite,
+    onAccept: () -> Unit,
+    onDecline: () -> Unit,
+) {
+    val palette = LocalKfPalette.current
+    val name = invite.fromName?.takeIf { it.isNotBlank() }
+        ?: invite.fromEmail?.takeIf { it.isNotBlank() }
+        ?: "Приглашение"
+    val details = listOfNotNull(
+        entityTypeTitle(invite.entityType),
+        invite.fromEmail?.takeIf { it.isNotBlank() && it != name },
+    ).joinToString(" · ")
+    val initial = name.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "K"
+
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        color = palette.surface,
+        shape = RoundedCornerShape(14.dp),
+        border = BorderStroke(1.dp, palette.border),
+    ) {
+        Column(modifier = Modifier.padding(12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Avatar(initial = initial, size = 40)
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        text = name,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = palette.ink,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    if (details.isNotEmpty()) {
+                        Text(
+                            text = details,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = palette.muted,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+                Spacer(Modifier.width(8.dp))
+                RoleTag(invite.role)
+            }
+            Spacer(Modifier.height(10.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                KfSecondaryButton(
+                    text = "Отклонить",
+                    onClick = onDecline,
+                    modifier = Modifier.weight(1f),
+                )
+                KfPrimaryButton(
+                    text = "Принять",
+                    onClick = onAccept,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun RoleTag(role: ShareRole) {
+    val palette = LocalKfPalette.current
+    val (background, color) = when (role) {
+        ShareRole.OWNER -> palette.tagSage to palette.tagSageInk
+        ShareRole.EDITOR -> palette.tagSky to palette.tagSkyInk
+        ShareRole.VIEWER -> palette.tagNeutral to palette.tagNeutralInk
+    }
+    KfTag(text = role.title, background = background, color = color)
+}
+
+private fun entityTypeTitle(entityType: ShareEntityType): String = when (entityType) {
+    ShareEntityType.LIST -> "Список покупок"
+    ShareEntityType.BASE -> "Базовая корзина"
+    ShareEntityType.PLAN -> "План"
 }
 
 @Composable

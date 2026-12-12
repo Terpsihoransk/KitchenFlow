@@ -32,7 +32,8 @@
       "queryScope": "COLLECTION",
       "fields": [
         { "fieldPath": "toEmailLower", "order": "ASCENDING" },
-        { "fieldPath": "status", "order": "ASCENDING" }
+        { "fieldPath": "status", "order": "ASCENDING" },
+        { "fieldPath": "createdAt", "order": "ASCENDING" }
       ]
     }
   ],

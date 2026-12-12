@@ -192,6 +192,13 @@ service cloud.firestore {
         && request.resource.data.toUid == request.auth.uid
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'toUid', 'updatedAt']);
 
+      // Приглашённый отклоняет: меняются только статус и дата, доступ не выдаётся.
+      allow update: if hasEmail()
+        && resource.data.toEmailLower == emailLower()
+        && resource.data.status == 'PENDING'
+        && request.resource.data.status == 'DECLINED'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt']);
+
       // Отправитель может переотправить приглашение, не меняя адресата и сущность.
       allow update: if signedIn()
         && resource.data.fromUid == request.auth.uid
