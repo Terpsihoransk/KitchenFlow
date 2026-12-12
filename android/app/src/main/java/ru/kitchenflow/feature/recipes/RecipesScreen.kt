@@ -42,6 +42,7 @@ import ru.kitchenflow.R
 import ru.kitchenflow.core.designsystem.KfIconTile
 import ru.kitchenflow.core.designsystem.KfTag
 import ru.kitchenflow.core.designsystem.LocalKfPalette
+import ru.kitchenflow.core.domain.DishGroup
 import ru.kitchenflow.core.domain.QuantityFormatter
 import ru.kitchenflow.core.domain.Recipe
 
@@ -54,7 +55,7 @@ fun RecipesScreen(
     val palette = LocalKfPalette.current
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val query by viewModel.queryText.collectAsStateWithLifecycle()
-    val filter by viewModel.selectedFilter.collectAsStateWithLifecycle()
+    val filter by viewModel.selectedDishGroup.collectAsStateWithLifecycle()
 
     Column(modifier = Modifier.fillMaxSize()) {
         Row(
@@ -141,11 +142,11 @@ fun RecipesScreen(
             ),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            items(RecipeFilter.entries) { item ->
+            items(listOf<DishGroup?>(null) + DishGroup.entries, key = { it?.name ?: "all" }) { group ->
                 FilterPill(
-                    label = item.label,
-                    selected = filter == item,
-                    onClick = { viewModel.setFilter(item) },
+                    label = group?.title ?: "Все",
+                    selected = filter == group,
+                    onClick = { viewModel.setDishGroup(group) },
                 )
             }
         }
@@ -212,42 +213,42 @@ private fun RecipeCard(
         modifier = Modifier.fillMaxWidth(),
     ) {
         Row(
-            modifier = Modifier.padding(10.dp),
+            modifier = Modifier.padding(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
                 modifier = Modifier
-                    .size(72.dp)
-                    .background(palette.tagPeach, RoundedCornerShape(13.dp)),
+                    .size(54.dp)
+                    .background(palette.tagPeach, RoundedCornerShape(12.dp)),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
                     painter = painterResource(recipe.dishGroup.iconRes()),
                     contentDescription = recipe.dishGroup.title,
                     tint = palette.terracotta,
-                    modifier = Modifier.size(34.dp),
+                    modifier = Modifier.size(26.dp),
                 )
             }
-            Spacer(Modifier.width(11.dp))
+            Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
                 Text(
                     text = recipe.title,
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
                     color = palette.ink,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Spacer(Modifier.height(3.dp))
+                Spacer(Modifier.height(2.dp))
                 Text(
                     text = buildString {
                         append(QuantityFormatter.portions(recipe.servings))
                         recipe.totalMinutes?.let { append(" · $it мин") }
                     },
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.labelMedium,
                     color = palette.muted,
                 )
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(4.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     recipe.tags.take(2).forEach { tag ->
                         KfTag(text = tag, background = palette.tagSage, color = palette.tagSageInk)

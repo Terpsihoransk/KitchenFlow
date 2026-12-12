@@ -13,7 +13,7 @@ object DemoBaseBasket {
         BaseItem("base-cheese", "Сыр", qty = 200.0, unit = Unit.GRAM, category = Category.DAIRY),
         BaseItem("base-apples", "Яблоки", qty = 1.0, unit = Unit.KILOGRAM, category = Category.PRODUCE),
         BaseItem("base-bananas", "Бананы", qty = 1.0, unit = Unit.KILOGRAM, category = Category.PRODUCE),
-        BaseItem("base-toilet-paper", "Туалетная бумага", qty = 8.0, unit = Unit.ROLL, category = Category.HOUSEHOLD),
+        BaseItem("base-toilet-paper", "Туалетная бумага", qty = 8.0, unit = Unit.PIECE, category = Category.HOUSEHOLD),
         BaseItem("base-dish-soap", "Средство для посуды", qty = 1.0, unit = Unit.PIECE, category = Category.HOUSEHOLD, includeByDefault = false),
     )
 }

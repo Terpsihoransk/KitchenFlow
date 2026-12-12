@@ -110,7 +110,7 @@ object DemoShoppingList {
                 id = "item-paper",
                 name = "Туалетная бумага",
                 qty = 8.0,
-                unit = Unit.ROLL,
+                unit = Unit.PIECE,
                 category = Category.HOUSEHOLD,
                 sources = listOf(base),
             ),

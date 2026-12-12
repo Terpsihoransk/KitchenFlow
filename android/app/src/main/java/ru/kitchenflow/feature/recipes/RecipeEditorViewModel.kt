@@ -38,6 +38,8 @@ data class NoteDraft(
     val id: String = UUID.randomUUID().toString(),
     val title: String = "",
     val url: String = "",
+    val type: NoteType = NoteType.LINK,
+    val text: String = "",
 )
 
 data class RecipeEditorUiState(
@@ -86,10 +88,6 @@ class RecipeEditorViewModel @Inject constructor(
 
     fun setDescription(value: String) = _uiState.update { it.copy(description = value) }
 
-    fun setServings(value: String) = _uiState.update {
-        it.copy(servings = value.filter { char -> char.isDigit() })
-    }
-
     fun setDishGroup(value: DishGroup) = _uiState.update { it.copy(dishGroup = value) }
 
     fun addIngredient() = _uiState.update {
@@ -115,7 +113,20 @@ class RecipeEditorViewModel @Inject constructor(
         state.copy(steps = state.steps.filterNot { it.id == id })
     }
 
-    fun addNote() = _uiState.update { it.copy(notes = it.notes + NoteDraft()) }
+    fun setNoteText(value: String) = _uiState.update { state ->
+        val existing = state.notes.firstOrNull { it.type == NoteType.TEXT }
+        val notes = when {
+            existing == null -> if (value.isBlank()) {
+                state.notes
+            } else {
+                state.notes + NoteDraft(type = NoteType.TEXT, text = value)
+            }
+            else -> state.notes.map {
+                if (it.id == existing.id) it.copy(text = value) else it
+            }
+        }
+        state.copy(notes = notes)
+    }
 
     fun updateNote(id: String, transform: (NoteDraft) -> NoteDraft) = _uiState.update { state ->
         state.copy(notes = state.notes.map { if (it.id == id) transform(it) else it })
@@ -128,13 +139,9 @@ class RecipeEditorViewModel @Inject constructor(
     fun save() {
         val current = _uiState.value
         val title = current.title.trim()
-        val servings = current.servings.toIntOrNull() ?: 0
+        val servings = current.servings.toIntOrNull() ?: DEFAULT_SERVINGS
         if (title.isBlank()) {
             _uiState.update { it.copy(error = "Введите название рецепта") }
-            return
-        }
-        if (servings <= 0) {
-            _uiState.update { it.copy(error = "Укажите количество порций") }
             return
         }
 
@@ -164,13 +171,17 @@ class RecipeEditorViewModel @Inject constructor(
                     RecipeStep(id = draft.id, order = index + 1, text = draft.text.trim())
                 },
             notes = current.notes
-                .filter { it.title.isNotBlank() }
+                .filter {
+                    it.title.isNotBlank() || it.text.isNotBlank() || it.url.isNotBlank()
+                }
                 .mapIndexed { index, draft ->
+                    val text = draft.text.trim()
                     RecipeNote(
                         id = draft.id,
-                        type = NoteType.LINK,
-                        title = draft.title.trim(),
+                        type = draft.type,
+                        title = draft.title.trim().ifBlank { text },
                         url = draft.url.trim().takeIf { it.isNotBlank() },
+                        text = text.takeIf { it.isNotBlank() },
                         order = index,
                     )
                 },
@@ -208,10 +219,19 @@ class RecipeEditorViewModel @Inject constructor(
         }.ifEmpty { listOf(IngredientDraft()) },
         steps = steps.sortedBy { it.order }.map { StepDraft(id = it.id, text = it.text) }
             .ifEmpty { listOf(StepDraft()) },
-        notes = notes.sortedBy { it.order }.map { NoteDraft(it.id, it.title, it.url.orEmpty()) },
+        notes = notes.sortedBy { it.order }.map {
+            NoteDraft(
+                id = it.id,
+                title = it.title,
+                url = it.url.orEmpty(),
+                type = it.type,
+                text = it.text.orEmpty(),
+            )
+        },
     )
 
     companion object {
         const val NEW_RECIPE = "new"
+        private const val DEFAULT_SERVINGS = 2
     }
 }
