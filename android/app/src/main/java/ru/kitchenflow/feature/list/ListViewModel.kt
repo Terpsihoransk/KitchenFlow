@@ -17,6 +17,7 @@ import kotlinx.coroutines.launch
 import ru.kitchenflow.core.data.ShoppingListRepository
 import ru.kitchenflow.core.domain.Category
 import ru.kitchenflow.core.domain.ShoppingList
+import ru.kitchenflow.core.domain.ShoppingListSummary
 import ru.kitchenflow.core.domain.Unit
 
 enum class ListFilter(val label: String) {
@@ -27,10 +28,14 @@ enum class ListFilter(val label: String) {
 
 data class ListUiState(
     val list: ShoppingList? = null,
+    val lists: List<ShoppingListSummary> = emptyList(),
     val filter: ListFilter = ListFilter.ALL,
     val loading: Boolean = true,
     val refreshing: Boolean = false,
-)
+) {
+    val activeListId: String? get() = list?.id
+    val activeList: ShoppingListSummary? get() = lists.firstOrNull { it.id == list?.id }
+}
 
 @HiltViewModel
 class ListViewModel @Inject constructor(
@@ -45,15 +50,24 @@ class ListViewModel @Inject constructor(
     private val _events = MutableSharedFlow<String>(extraBufferCapacity = 1)
     val events: SharedFlow<String> = _events.asSharedFlow()
 
+    val lists: StateFlow<List<ShoppingListSummary>> = repository.observeLists()
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = emptyList(),
+        )
+
     val uiState: StateFlow<ListUiState> = combine(
         repository.list,
+        lists,
         filter,
         refreshing,
-    ) { list, activeFilter, isRefreshing ->
+    ) { list, summaries, activeFilter, isRefreshing ->
         ListUiState(
             list = list,
+            lists = summaries,
             filter = activeFilter,
-            loading = false,
+            loading = list == null,
             refreshing = isRefreshing,
         )
     }.stateIn(
@@ -64,6 +78,30 @@ class ListViewModel @Inject constructor(
 
     fun setFilter(value: ListFilter) {
         filter.value = value
+    }
+
+    fun selectList(listId: String) {
+        if (uiState.value.activeListId == listId) return
+        viewModelScope.launch {
+            repository.activateList(listId)
+                .onFailure { _events.emit("Не удалось открыть список") }
+        }
+    }
+
+    fun createList(title: String) {
+        viewModelScope.launch {
+            repository.createList(title)
+                .onSuccess { _events.emit("Список создан") }
+                .onFailure { _events.emit(it.message ?: "Не удалось создать список") }
+        }
+    }
+
+    fun deleteList(listId: String) {
+        viewModelScope.launch {
+            repository.deleteList(listId)
+                .onSuccess { _events.emit("Список удалён") }
+                .onFailure { _events.emit(it.message ?: "Не удалось удалить список") }
+        }
     }
 
     fun refresh() {
@@ -97,9 +135,15 @@ class ListViewModel @Inject constructor(
         }
     }
 
-    fun addItem(name: String, qty: Double?, unit: Unit, category: Category = Category.OTHER) {
+    fun add(
+        name: String,
+        qty: Double?,
+        unit: Unit,
+        listId: String? = null,
+        category: Category = Category.OTHER,
+    ) {
         viewModelScope.launch {
-            repository.addItem(name, qty, unit, category)
+            repository.addItem(name, qty, unit, category, listId)
                 .onFailure { _events.emit("Не удалось добавить продукт") }
         }
     }

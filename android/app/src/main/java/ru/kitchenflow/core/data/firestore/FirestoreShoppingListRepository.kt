@@ -36,6 +36,7 @@ import ru.kitchenflow.core.domain.ShoppingItem
 import ru.kitchenflow.core.domain.ShoppingList
 import ru.kitchenflow.core.domain.ShoppingListMerger
 import ru.kitchenflow.core.domain.ShoppingListPreview
+import ru.kitchenflow.core.domain.ShoppingListSummary
 import ru.kitchenflow.core.domain.SourceType
 import ru.kitchenflow.core.domain.Unit
 import ru.kitchenflow.core.domain.toShoppingItem
@@ -72,6 +73,40 @@ class FirestoreShoppingListRepository @Inject constructor(
         }
     }
 
+    override fun observeLists(): Flow<List<ShoppingListSummary>> = callbackFlow {
+        val db = firestore
+        val uid = currentUid()
+        if (db == null || uid == null) {
+            trySend(emptyList())
+            awaitClose { }
+            return@callbackFlow
+        }
+        val registration: ListenerRegistration = db.collection(LISTS)
+            .whereArrayContains(FIELD_MEMBERS, uid)
+            .whereEqualTo("deleted", false)
+            .orderBy("updatedAt", Query.Direction.DESCENDING)
+            .addSnapshotListener { snapshot, error ->
+                if (error != null) {
+                    close(error)
+                    return@addSnapshotListener
+                }
+                val summaries = snapshot?.documents
+                    ?.map { document ->
+                        val list = ShoppingListDto.fromSnapshot(document)
+                        ShoppingListSummary(
+                            id = list.id,
+                            title = list.title.ifBlank { DEFAULT_TITLE },
+                            isOwner = list.ownerUid == uid,
+                            memberCount = list.memberUids.size,
+                        )
+                    }
+                    ?.sortedBy { it.title }
+                    .orEmpty()
+                trySend(summaries)
+            }
+        awaitClose { registration.remove() }
+    }
+
     override suspend fun toggle(itemId: String): Result<kotlin.Unit> {
         val db = firestore ?: return Result.failure(IllegalStateException("Firebase не настроен"))
         val uid = currentUid() ?: return Result.failure(IllegalStateException("Нет пользователя"))
@@ -103,13 +138,21 @@ class FirestoreShoppingListRepository @Inject constructor(
         qty: Double?,
         unit: Unit,
         category: Category,
+        listId: String?,
     ): Result<kotlin.Unit> {
         val cleaned = name.trim()
         if (cleaned.isBlank()) return Result.success(kotlin.Unit)
         val db = firestore ?: return Result.failure(IllegalStateException("Firebase не настроен"))
         val uid = currentUid() ?: return Result.failure(IllegalStateException("Нет пользователя"))
         return runCatching {
-            val currentListId = resolveListId(db, uid)
+            val targetListId = if (listId == null) {
+                resolveListId(db, uid)
+            } else {
+                if (!isMember(db, listId, uid)) {
+                    throw IllegalStateException("Нет доступа к списку")
+                }
+                listId
+            }
             val item = ShoppingItem(
                 id = UUID.randomUUID().toString(),
                 name = cleaned,
@@ -118,7 +161,7 @@ class FirestoreShoppingListRepository @Inject constructor(
                 category = category,
                 sources = listOf(ItemSource(SourceType.MANUAL, "manual", "Вручную", 7)),
             )
-            itemRef(db, currentListId, item.id)
+            itemRef(db, targetListId, item.id)
                 .set(item.toDto().toMap() + mapOf("updatedBy" to uid))
                 .await()
             kotlin.Unit
@@ -235,6 +278,66 @@ class FirestoreShoppingListRepository @Inject constructor(
             val listRef = db.collection(LISTS).document(currentListId)
             listRef.get(Source.SERVER).await()
             listRef.collection(ITEMS).whereEqualTo("deleted", false).get(Source.SERVER).await()
+            kotlin.Unit
+        }
+    }
+
+    override suspend fun createList(title: String): Result<kotlin.Unit> {
+        val db = firestore ?: return Result.failure(IllegalStateException("Firebase не настроен"))
+        val uid = currentUid() ?: return Result.failure(IllegalStateException("Нет пользователя"))
+        return runCatching {
+            val id = newListId()
+            val start = LocalDate.now().with(DayOfWeek.MONDAY)
+            val end = start.plusDays(6)
+            val now = Timestamp.now()
+            db.collection(LISTS)
+                .document(id)
+                .set(
+                    ShoppingListDto(
+                        id = id,
+                        ownerUid = uid,
+                        memberUids = listOf(uid),
+                        roles = mapOf(uid to "owner"),
+                        title = title.trim().ifBlank { DEFAULT_TITLE },
+                        periodStart = start.toString(),
+                        periodEnd = end.toString(),
+                        status = "ACTIVE",
+                        createdAt = now,
+                        updatedAt = now,
+                        deleted = false,
+                    ).toMap(),
+                )
+                .await()
+            activeListStore.set(uid, id)
+            membershipSignal.notifyChanged()
+            kotlin.Unit
+        }
+    }
+
+    override suspend fun deleteList(listId: String): Result<kotlin.Unit> {
+        val db = firestore ?: return Result.failure(IllegalStateException("Firebase не настроен"))
+        val uid = currentUid() ?: return Result.failure(IllegalStateException("Нет пользователя"))
+        return runCatching {
+            val snapshot = db.collection(LISTS).document(listId).get().await()
+            if (!snapshot.exists()) throw IllegalStateException("Список не найден")
+            val list = ShoppingListDto.fromSnapshot(snapshot)
+            if (list.ownerUid != uid) {
+                throw IllegalStateException("Удалить список может только владелец")
+            }
+
+            val itemsRef = db.collection(LISTS).document(listId).collection(ITEMS)
+            val documents = itemsRef.get().await().documents
+            documents.chunked(BATCH_SIZE).forEach { chunk ->
+                val batch = db.batch()
+                chunk.forEach { batch.delete(it.reference) }
+                batch.commit().await()
+            }
+            db.collection(LISTS).document(listId).delete().await()
+
+            if (activeListStore.get(uid) == listId) {
+                activeListStore.set(uid, null)
+                membershipSignal.notifyChanged()
+            }
             kotlin.Unit
         }
     }
@@ -445,6 +548,8 @@ class FirestoreShoppingListRepository @Inject constructor(
 
     private fun listId(uid: String): String = "$LIST_PREFIX$uid"
 
+    private fun newListId(): String = "$LIST_PREFIX${UUID.randomUUID()}"
+
     private fun displayName(): String = runCatching {
         FirebaseAuth.getInstance().currentUser?.displayName?.takeIf { it.isNotBlank() }
     }.getOrNull() ?: "Вы"
@@ -457,5 +562,8 @@ class FirestoreShoppingListRepository @Inject constructor(
         const val LISTS = "lists"
         const val ITEMS = "items"
         const val LIST_PREFIX = "list_"
+        const val FIELD_MEMBERS = "memberUids"
+        const val DEFAULT_TITLE = "Покупки"
+        const val BATCH_SIZE = 400
     }
 }
