@@ -10,6 +10,18 @@ class QuantityFormatterTest {
     }
 
     @Test
+    fun `formats large masses as kilograms`() {
+        assertEquals("1,5 кг", QuantityFormatter.format(1500.0, unit = Unit.GRAM))
+        assertEquals("1 кг", QuantityFormatter.format(1000.0, unit = Unit.GRAM))
+        assertEquals("2,5–3,5 кг", QuantityFormatter.format(2500.0, 3500.0, Unit.GRAM))
+    }
+
+    @Test
+    fun `formats large volumes as liters`() {
+        assertEquals("1,25 л", QuantityFormatter.format(1250.0, unit = Unit.MILLILITER))
+    }
+
+    @Test
     fun `formats fractional pieces with comma`() {
         assertEquals("0,5 шт", QuantityFormatter.format(0.5, unit = Unit.PIECE))
     }

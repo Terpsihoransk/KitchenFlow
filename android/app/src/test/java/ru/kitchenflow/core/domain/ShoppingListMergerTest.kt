@@ -68,6 +68,34 @@ class ShoppingListMergerTest {
     }
 
     @Test
+    fun `grams in the list merge with kilograms from the recipe`() {
+        val existing = ShoppingItem(
+            id = "flour",
+            name = "Мука",
+            qty = 500.0,
+            unit = Unit.GRAM,
+            sources = emptyList(),
+        )
+        val recipe = pasta.copy(
+            ingredients = listOf(
+                Ingredient(
+                    id = "flour-1",
+                    name = "Мука",
+                    qty = 1.0,
+                    unit = Unit.KILOGRAM,
+                ),
+            ),
+        )
+
+        val result = ShoppingListMerger.addRecipe(listOf(existing), recipe, recipe.servings)
+        val flour = result.items.first { it.id == "flour" }
+
+        assertEquals(1500.0, flour.qty ?: 0.0, 0.001)
+        assertEquals(Unit.GRAM, flour.unit)
+        assertEquals(0, result.addedCount)
+    }
+
+    @Test
     fun `servings scale ingredient quantities`() {
         val result = ShoppingListMerger.addRecipe(emptyList(), pasta, pasta.servings * 2)
         val spaghetti = result.items.first { it.normalizedName == "спагетти" }

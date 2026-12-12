@@ -1,11 +1,14 @@
 package ru.kitchenflow.core.domain
 
+import kotlin.math.abs
+
 object QuantityFormatter {
     fun format(qty: Double?, qtyMax: Double? = null, unit: Unit): String {
         if (unit == Unit.TO_TASTE) return unit.label
-        val single = number(qty)
-        val range = if (qtyMax != null) "$single–${number(qtyMax)}" else single
-        return "$range ${unit.label}".trim()
+        val (value, upper, displayUnit) = displayScale(qty, qtyMax, unit)
+        val single = number(value)
+        val range = if (upper != null) "$single–${number(upper)}" else single
+        return "$range ${displayUnit.label}".trim()
     }
 
     fun portions(count: Int): String = plural(count, "порция", "порции", "порций")
@@ -29,5 +32,21 @@ object QuantityFormatter {
         } else {
             value.toString().replace('.', ',')
         }
+    }
+
+    private fun displayScale(
+        qty: Double?,
+        qtyMax: Double?,
+        unit: Unit,
+    ): Triple<Double?, Double?, Unit> {
+        val target = when (unit) {
+            Unit.GRAM -> Unit.KILOGRAM
+            Unit.MILLILITER -> Unit.LITER
+            else -> unit
+        }
+        if (target == unit) return Triple(qty, qtyMax, unit)
+        val largest = maxOf(abs(qty ?: 0.0), abs(qtyMax ?: 0.0))
+        if (largest < 1000.0) return Triple(qty, qtyMax, unit)
+        return Triple(qty?.div(1000.0), qtyMax?.div(1000.0), target)
     }
 }
