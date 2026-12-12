@@ -6,15 +6,18 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import ru.kitchenflow.core.auth.Account
 import ru.kitchenflow.core.auth.AuthRepository
+import ru.kitchenflow.core.data.SharingRepository
 import ru.kitchenflow.core.network.NetworkMonitor
 
 @HiltViewModel
 class MainViewModel @Inject constructor(
     networkMonitor: NetworkMonitor,
     authRepository: AuthRepository,
+    sharingRepository: SharingRepository,
 ) : ViewModel() {
 
     val isOnline: StateFlow<Boolean> = networkMonitor.isOnline.stateIn(
@@ -28,4 +31,12 @@ class MainViewModel @Inject constructor(
         started = SharingStarted.WhileSubscribed(5_000),
         initialValue = null,
     )
+
+    val pendingInviteCount: StateFlow<Int> = sharingRepository.observePendingInvites()
+        .map { invites -> invites.size }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = 0,
+        )
 }

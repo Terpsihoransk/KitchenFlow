@@ -7,6 +7,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import ru.kitchenflow.core.domain.PendingInvite
+import ru.kitchenflow.core.domain.SentInvite
 import ru.kitchenflow.core.domain.ShareEntityType
 import ru.kitchenflow.core.domain.ShareRole
 
@@ -173,6 +174,68 @@ class DemoSharingRepositoryTest {
         assertTrue(repository.leave(ShareEntityType.LIST).isFailure)
         assertEquals(2, repository.observeMembers(ShareEntityType.LIST).first().size)
     }
+
+    @Test
+    fun `sent invites start empty in demo mode`() = runBlocking {
+        val repository = DemoSharingRepository()
+
+        assertTrue(repository.observeSentInvites().first().isEmpty())
+    }
+
+    @Test
+    fun `sent invites expose the seeded invites`() = runBlocking {
+        val older = sampleSentInvite(id = "sent_older", toEmail = "olga@example.com")
+        val newer = sampleSentInvite(
+            id = "sent_newer",
+            toEmail = "pavel@example.com",
+            createdAt = Instant.parse("2026-12-12T12:00:00Z"),
+        )
+        val repository = DemoSharingRepository(
+            initialInvites = emptyList(),
+            currentUid = "demo-owner",
+            initialSentInvites = listOf(newer, older),
+        )
+
+        val sent = repository.observeSentInvites().first()
+
+        assertEquals(listOf("sent_newer", "sent_older"), sent.map { it.id })
+        assertEquals("pavel@example.com", sent.first().toEmail)
+        assertEquals(ShareRole.EDITOR, sent.first().role)
+    }
+
+    @Test
+    fun `cancelling a sent invite removes it from the list`() = runBlocking {
+        val invite = sampleSentInvite()
+        val repository = DemoSharingRepository(
+            initialInvites = emptyList(),
+            currentUid = "demo-owner",
+            initialSentInvites = listOf(invite),
+        )
+
+        assertTrue(repository.cancelInvite(invite.id).isSuccess)
+
+        assertTrue(repository.observeSentInvites().first().isEmpty())
+    }
+
+    @Test
+    fun `cancelling an unknown invite fails`() = runBlocking {
+        val repository = DemoSharingRepository()
+
+        assertTrue(repository.cancelInvite("missing").isFailure)
+    }
+
+    private fun sampleSentInvite(
+        id: String = "LIST_list_demo_olga@example.com",
+        toEmail: String = "olga@example.com",
+        createdAt: Instant = Instant.parse("2026-12-12T09:00:00Z"),
+    ) = SentInvite(
+        id = id,
+        toEmail = toEmail,
+        role = ShareRole.EDITOR,
+        entityType = ShareEntityType.LIST,
+        status = "PENDING",
+        createdAt = createdAt,
+    )
 
     private fun sampleInvite() = PendingInvite(
         id = "LIST_list_demo_olga@example.com",

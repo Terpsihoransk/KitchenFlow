@@ -3,6 +3,8 @@ package ru.kitchenflow.navigation
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -51,6 +53,7 @@ fun MainScaffold(
 ) {
     val palette = LocalKfPalette.current
     val isOnline by viewModel.isOnline.collectAsStateWithLifecycle()
+    val pendingInviteCount by viewModel.pendingInviteCount.collectAsStateWithLifecycle()
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
@@ -85,11 +88,27 @@ fun MainScaffold(
                                 }
                             },
                             icon = {
-                                Icon(
-                                    painter = painterResource(destination.icon),
-                                    contentDescription = null,
-                                    tint = if (selected) palette.accent else palette.muted2,
-                                )
+                                BadgedBox(
+                                    badge = {
+                                        if (
+                                            destination == TopDestination.FAMILY &&
+                                            pendingInviteCount > 0
+                                        ) {
+                                            Badge(
+                                                containerColor = palette.accent,
+                                                contentColor = Color.White,
+                                            ) {
+                                                Text(pendingInviteCount.toString())
+                                            }
+                                        }
+                                    },
+                                ) {
+                                    Icon(
+                                        painter = painterResource(destination.icon),
+                                        contentDescription = null,
+                                        tint = if (selected) palette.accent else palette.muted2,
+                                    )
+                                }
                             },
                             label = {
                                 Text(

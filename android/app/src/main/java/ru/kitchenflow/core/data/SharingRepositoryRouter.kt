@@ -14,6 +14,7 @@ import ru.kitchenflow.core.data.demo.DemoSharingRepository
 import ru.kitchenflow.core.data.firestore.FirestoreSharingRepository
 import ru.kitchenflow.core.domain.Member
 import ru.kitchenflow.core.domain.PendingInvite
+import ru.kitchenflow.core.domain.SentInvite
 import ru.kitchenflow.core.domain.ShareEntityType
 import ru.kitchenflow.core.domain.ShareRole
 
@@ -97,5 +98,22 @@ class SharingRepositoryRouter @Inject constructor(
             firestore.declineInvite(inviteId)
         } else {
             demo.declineInvite(inviteId)
+        }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    override fun observeSentInvites(): Flow<List<SentInvite>> =
+        useFirestore.flatMapLatest { useRemote ->
+            if (useRemote) {
+                firestore.observeSentInvites().catch { emit(emptyList()) }
+            } else {
+                demo.observeSentInvites()
+            }
+        }
+
+    override suspend fun cancelInvite(inviteId: String): Result<Unit> =
+        if (useFirestore.first()) {
+            firestore.cancelInvite(inviteId)
+        } else {
+            demo.cancelInvite(inviteId)
         }
 }

@@ -224,8 +224,8 @@ service cloud.firestore {
     }
 
     match /invites/{inviteId} {
-      // Приглашённый ищет свои приглашения по email, отправитель их не читает.
-      allow read: if hasEmail() && resource.data.toEmailLower == emailLower();
+      // Адресат видит приглашение по email, отправитель — свои отправленные.
+      allow read: if hasEmail() && (resource.data.toEmailLower == emailLower() || resource.data.fromUid == request.auth.uid);
 
       allow create: if signedIn()
         && request.resource.data.fromUid == request.auth.uid

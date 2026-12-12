@@ -55,6 +55,7 @@ import ru.kitchenflow.core.designsystem.KfTag
 import ru.kitchenflow.core.designsystem.LocalKfPalette
 import ru.kitchenflow.core.domain.Member
 import ru.kitchenflow.core.domain.PendingInvite
+import ru.kitchenflow.core.domain.SentInvite
 import ru.kitchenflow.core.domain.ShareEntityType
 import ru.kitchenflow.core.domain.ShareRole
 import ru.kitchenflow.core.domain.looksLikeEmail
@@ -72,8 +73,10 @@ fun FamilyScreen(
     val selectedEntity by viewModel.selectedEntity.collectAsStateWithLifecycle()
     val members by viewModel.members.collectAsStateWithLifecycle()
     val pendingInvites by viewModel.pendingInvites.collectAsStateWithLifecycle()
+    val sentInvites by viewModel.sentInvites.collectAsStateWithLifecycle()
     var showInvite by remember { mutableStateOf(false) }
     var memberToRemove by remember { mutableStateOf<Member?>(null) }
+    var inviteToCancel by remember { mutableStateOf<SentInvite?>(null) }
     var showLeave by remember { mutableStateOf(false) }
     val currentMember = members.firstOrNull { it.isCurrentUser }
     val isOwner = currentMember?.role == ShareRole.OWNER
@@ -135,6 +138,22 @@ fun FamilyScreen(
                     invite = invite,
                     onAccept = { viewModel.acceptInvite(invite.id) },
                     onDecline = { viewModel.declineInvite(invite.id) },
+                )
+                Spacer(Modifier.height(8.dp))
+            }
+            Spacer(Modifier.height(6.dp))
+        }
+        if (sentInvites.isNotEmpty()) {
+            Text(
+                text = "ОТПРАВЛЕННЫЕ",
+                style = MaterialTheme.typography.labelSmall,
+                color = palette.muted,
+            )
+            Spacer(Modifier.height(8.dp))
+            sentInvites.forEach { invite ->
+                SentInviteCard(
+                    invite = invite,
+                    onCancel = { inviteToCancel = invite },
                 )
                 Spacer(Modifier.height(8.dp))
             }
@@ -244,6 +263,17 @@ fun FamilyScreen(
             onConfirm = {
                 viewModel.removeMember(member)
                 memberToRemove = null
+            },
+        )
+    }
+
+    inviteToCancel?.let { invite ->
+        CancelSentInviteDialog(
+            invite = invite,
+            onDismiss = { inviteToCancel = null },
+            onConfirm = {
+                viewModel.cancelInvite(invite.id)
+                inviteToCancel = null
             },
         )
     }
@@ -459,6 +489,56 @@ private fun PendingInviteCard(
 }
 
 @Composable
+private fun SentInviteCard(
+    invite: SentInvite,
+    onCancel: () -> Unit,
+) {
+    val palette = LocalKfPalette.current
+    val initial = invite.toEmail.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "K"
+    val details = "${entityTypeTitle(invite.entityType)} · ${invite.role.title}"
+
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        color = palette.surface,
+        shape = RoundedCornerShape(14.dp),
+        border = BorderStroke(1.dp, palette.border),
+    ) {
+        Row(
+            modifier = Modifier.padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Avatar(initial = initial, size = 40)
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = invite.toEmail,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = palette.ink,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = details,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = palette.muted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Spacer(Modifier.width(8.dp))
+            TextButton(onClick = onCancel) {
+                Text(
+                    text = "Отменить",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = palette.danger,
+                )
+            }
+        }
+    }
+}
+
+@Composable
 private fun RoleTag(role: ShareRole) {
     val palette = LocalKfPalette.current
     val (background, color) = when (role) {
@@ -532,6 +612,37 @@ private fun RemoveMemberDialog(
         dismissButton = {
             TextButton(onClick = onDismiss) {
                 Text("Отмена", color = palette.muted)
+            }
+        },
+    )
+}
+
+@Composable
+private fun CancelSentInviteDialog(
+    invite: SentInvite,
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit,
+) {
+    val palette = LocalKfPalette.current
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Отменить приглашение?") },
+        text = {
+            Text(
+                text = "Приглашение для ${invite.toEmail} перестанет действовать. " +
+                    "Отправить новое можно в любой момент.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = palette.muted,
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = onConfirm) {
+                Text("Отменить приглашение", color = palette.danger)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Назад", color = palette.muted)
             }
         },
     )

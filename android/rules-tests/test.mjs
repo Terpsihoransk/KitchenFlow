@@ -10,6 +10,7 @@ import {
   arrayUnion,
   collection,
   deleteField,
+  deleteDoc,
   doc,
   getDoc,
   getDocFromServer,
@@ -234,6 +235,82 @@ test("чужой не может отклонить чужое приглаше�
       updatedAt: now(),
     }),
   );
+});
+
+test("владелец читает свои отправленные приглашения", async () => {
+  await reset();
+  const inviteId = `LIST_${listId}_${guest.email}`;
+  await setDoc(doc(ownerDb, "invites", inviteId), inviteDoc(owner.email, "Владелец"));
+
+  const sent = await assertSucceeds(
+    getDocs(
+      query(
+        collection(ownerDb, "invites"),
+        where("fromUid", "==", "owner"),
+        where("status", "==", "PENDING"),
+      ),
+    ),
+  );
+  if (sent.size !== 1) throw new Error(`Ожидалось 1 отправленное, получено ${sent.size}`);
+  if (sent.docs[0].data().toEmailLower !== guest.email) {
+    throw new Error("Владелец видит чужое приглашение");
+  }
+});
+
+test("чужой не читает отправленные приглашения", async () => {
+  await reset();
+  await setDoc(
+    doc(ownerDb, "invites", `LIST_${listId}_${guest.email}`),
+    inviteDoc(owner.email, "Владелец"),
+  );
+
+  await assertFails(
+    getDocs(
+      query(
+        collection(strangerDb, "invites"),
+        where("fromUid", "==", "owner"),
+        where("status", "==", "PENDING"),
+      ),
+    ),
+  );
+});
+
+test("после отмены приглашение исчезает у адресата", async () => {
+  await reset();
+  const inviteId = `LIST_${listId}_${guest.email}`;
+  await setDoc(doc(ownerDb, "invites", inviteId), inviteDoc(owner.email, "Владелец"));
+
+  const before = await assertSucceeds(
+    getDocs(
+      query(
+        collection(guestDb, "invites"),
+        where("toEmailLower", "==", guest.email),
+        where("status", "==", "PENDING"),
+      ),
+    ),
+  );
+  if (before.size !== 1) throw new Error(`Ожидалось 1 приглашение, получено ${before.size}`);
+
+  await assertSucceeds(deleteDoc(doc(ownerDb, "invites", inviteId)));
+
+  const after = await assertSucceeds(
+    getDocs(
+      query(
+        collection(guestDb, "invites"),
+        where("toEmailLower", "==", guest.email),
+        where("status", "==", "PENDING"),
+      ),
+    ),
+  );
+  if (after.size !== 0) throw new Error(`После отмены осталось ${after.size}`);
+});
+
+test("чужой не может отменить отправленное приглашение", async () => {
+  await reset();
+  const inviteId = `LIST_${listId}_${guest.email}`;
+  await setDoc(doc(ownerDb, "invites", inviteId), inviteDoc(owner.email, "Владелец"));
+
+  await assertFails(deleteDoc(doc(strangerDb, "invites", inviteId)));
 });
 
 test("без приглашения вступить нельзя", async () => {

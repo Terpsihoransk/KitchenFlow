@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.update
 import ru.kitchenflow.core.data.SharingRepository
 import ru.kitchenflow.core.domain.Member
 import ru.kitchenflow.core.domain.PendingInvite
+import ru.kitchenflow.core.domain.SentInvite
 import ru.kitchenflow.core.domain.ShareEntityType
 import ru.kitchenflow.core.domain.ShareRole
 import ru.kitchenflow.core.domain.looksLikeEmail
@@ -21,15 +22,23 @@ class DemoSharingRepository @Inject constructor() : SharingRepository {
         ShareEntityType.entries.associateWith { MutableStateFlow(initialMembers()) }
 
     private val pendingInvites = MutableStateFlow<List<PendingInvite>>(emptyList())
+    private val sentInvites = MutableStateFlow<List<SentInvite>>(emptyList())
 
     internal constructor(initialInvites: List<PendingInvite>) : this(initialInvites, OWNER_UID)
 
     internal constructor(
         initialInvites: List<PendingInvite>,
         currentUid: String,
+    ) : this(initialInvites, currentUid, emptyList())
+
+    internal constructor(
+        initialInvites: List<PendingInvite>,
+        currentUid: String,
+        initialSentInvites: List<SentInvite>,
     ) : this() {
         this.currentUid = currentUid
         pendingInvites.value = initialInvites
+        sentInvites.value = initialSentInvites
         membersByType.values.forEach { members -> members.value = initialMembers() }
     }
 
@@ -38,6 +47,9 @@ class DemoSharingRepository @Inject constructor() : SharingRepository {
 
     override fun observePendingInvites(): Flow<List<PendingInvite>> =
         pendingInvites.asStateFlow()
+
+    override fun observeSentInvites(): Flow<List<SentInvite>> =
+        sentInvites.asStateFlow()
 
     override suspend fun currentEntityId(entityType: ShareEntityType): String =
         "demo_${entityType.name.lowercase()}"
@@ -109,6 +121,18 @@ class DemoSharingRepository @Inject constructor() : SharingRepository {
     override suspend fun declineInvite(inviteId: String): Result<Unit> {
         pendingInvites.update { invites -> invites.filterNot { it.id == inviteId } }
         return Result.success(Unit)
+    }
+
+    override suspend fun cancelInvite(inviteId: String): Result<Unit> {
+        val wasSent = sentInvites.value.any { it.id == inviteId }
+        sentInvites.update { invites -> invites.filterNot { it.id == inviteId } }
+        val wasPending = pendingInvites.value.any { it.id == inviteId }
+        pendingInvites.update { invites -> invites.filterNot { it.id == inviteId } }
+        return if (wasSent || wasPending) {
+            Result.success(Unit)
+        } else {
+            Result.failure(IllegalStateException("Приглашение не найдено"))
+        }
     }
 
     private fun initialMembers(): List<Member> = listOf(
