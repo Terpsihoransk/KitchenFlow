@@ -1,0 +1,121 @@
+# Firebase: подключение и проверка
+
+Чек-лист рассчитан на один Firebase-проект и один Android package `ru.kitchenflow`. Шаги идут по порядку. После каждого шага проверяем результат и только потом переходим к следующему.
+
+## 1. Проект и Android-приложение
+
+Создайте проект в [Firebase Console](https://console.firebase.google.com/). Analytics можно не включать.
+
+Добавьте Android-приложение:
+
+| Поле | Значение |
+|---|---|
+| Package name | `ru.kitchenflow` |
+| App nickname | `KitchenFlow debug` |
+| Debug signing certificate SHA-1 | `C9:DC:51:6F:9A:2C:57:C7:42:09:E0:E8:2A:C7:A1:59:F0:E5:52:6D` |
+
+Скачайте `google-services.json` и положите в `android/app/google-services.json`.
+
+Передайте project ID из Firebase Console или из `google-services.json` (`project_info.project_id`). Он нужен для `android/.firebaserc` и деплоя.
+
+Проверка:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\check-firebase.ps1
+```
+
+После этого шага скрипт должен найти `google-services.json`, package `ru.kitchenflow` и API key. Предупреждение про Web Client ID допустимо.
+
+## 2. Google Sign-In и Web Client ID
+
+В Firebase Console откройте Authentication → Sign-in method и включите Google.
+
+В Google Cloud Console для этого же проекта:
+
+1. APIs & Services → OAuth consent screen. Тип External, статус Testing, добавьте свой Google-аккаунт в Test users.
+2. APIs & Services → Credentials → Create credentials → OAuth client ID → Web application.
+3. Скопируйте Client ID вида `1234567890-xxxx.apps.googleusercontent.com`.
+
+В `android/gradle.properties` раскомментируйте строку:
+
+```properties
+KITCHENFLOW_WEB_CLIENT_ID=1234567890-xxxx.apps.googleusercontent.com
+```
+
+Проверка:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\check-firebase.ps1
+```
+
+Скрипт должен показать Web Client ID. Android OAuth client ID для `setServerClientId` не подходит: нужен именно Web client.
+
+## 3. Firestore, правила и индексы
+
+В Firebase Console создайте Firestore Database в production mode. Регион выберите ближайший, например `europe-west3`.
+
+Обновите `android/.firebaserc`:
+
+```json
+{
+  "projects": {
+    "default": "<project-id>"
+  }
+}
+```
+
+Войдите в Firebase CLI один раз:
+
+```powershell
+npx firebase-tools login
+```
+
+Задеплойте правила и индексы:
+
+```powershell
+cd android
+npx firebase-tools deploy --only firestore:rules,firestore:indexes --project <project-id>
+```
+
+Проверка: в Firebase Console → Firestore → Rules видны правила из `firestore.rules`, вкладка Indexes содержит композитные индексы.
+
+## 4. Вход и первый документ в Firestore
+
+Соберите и установите APK:
+
+```powershell
+cd android
+.\gradlew.bat :app:assembleDebug
+adb install -r app\build\outputs\apk\debug\app-debug.apk
+```
+
+Сначала проверьте анонимный вход: он не требует Web Client ID и подтверждает, что Firebase и правила работают. На онбординге нажмите «Продолжить без аккаунта». Затем выйдите и войдите через Google.
+
+Создайте рецепт или добавьте продукт в список. В Firebase Console → Firestore должны появиться документы `recipes/...` или `lists/list_<uid>/items/...` с `ownerUid`, `memberUids`, `roles`.
+
+Если Google-вход падает с `ApiException: 10` или `DEVELOPER_ERROR`, проверьте SHA-1 в Firebase, Web Client ID и Test users в OAuth consent screen.
+
+## 5. Офлайн-кэш
+
+1. Откройте список и отметьте продукт.
+2. Включите авиарежим.
+3. Отметьте ещё один продукт и закройте приложение.
+4. Выключите авиарежим и откройте приложение.
+5. Обе отметки должны остаться, а изменения уйти в Firestore.
+
+Firestore Android включает persistent cache по умолчанию. Если понадобится явный лимит кэша, добавим настройку в `KitchenFlowApp` перед этим шагом.
+
+## 6. Синхронизация двух устройств
+
+Возьмите два эмулятора или эмулятор и телефон. Войдите одним Google-аккаунтом на обоих.
+
+1. На устройстве A создайте рецепт.
+2. На устройстве B откройте «Рецепты»: рецепт должен появиться без ручного обновления.
+3. На устройстве B отметьте продукт в списке.
+4. На устройстве A вернитесь в «Покупки»: галочка и автор отметки должны обновиться.
+
+Если изменения не приходят, проверьте интернет, один и тот же `uid`, правила Firestore и `memberUids` в документе.
+
+## 7. Что дальше
+
+После двух устройств переходим к шерингу: контакты, приглашения по email, роли и Cloud Functions. Для этого понадобится `firebase deploy --only functions`.

@@ -37,6 +37,7 @@ Android-приложение для планирования покупок на
 | [`docs/SPRINT-4.md`](docs/SPRINT-4.md) | Sprint 4: план на неделю, слоты, выбор рецепта, сборка списка |
 | [`docs/SPRINT-5.md`](docs/SPRINT-5.md) | Sprint 5: агрегация, предпросмотр сборки, запись после подтверждения |
 | [`docs/BUILD.md`](docs/BUILD.md) | Сборка, Firebase, эмуляторы, демо-режим |
+| [`docs/FIREBASE-SETUP.md`](docs/FIREBASE-SETUP.md) | Пошаговое подключение Firebase: проект, OAuth, Firestore, офлайн и два устройства |
 | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | Архитектура, Firestore, модель данных, агрегация единиц, шеринг, безопасность, этапы |
 | [`docs/DESIGN.md`](docs/DESIGN.md) | Финальная дизайн-система v1.0: палитра, типографика, компоненты, группы блюд |
 | [`docs/DESIGN-BRIEF.md`](docs/DESIGN-BRIEF.md) | ТЗ на три варианта: экраны, данные, направления, приёмка |
