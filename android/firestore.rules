@@ -35,7 +35,8 @@ service cloud.firestore {
     }
 
     match /recipes/{recipeId} {
-      allow read: if isMember(resource.data);
+      // resource == null — это проверка «документ уже есть?» перед созданием.
+      allow read: if resource == null || isMember(resource.data);
       allow create: if signedIn()
         && request.resource.data.ownerUid == request.auth.uid
         && request.resource.data.memberUids == [request.auth.uid];
@@ -44,7 +45,7 @@ service cloud.firestore {
     }
 
     match /lists/{listId} {
-      allow read: if isMember(resource.data);
+      allow read: if resource == null || isMember(resource.data);
       allow create: if signedIn()
         && request.resource.data.ownerUid == request.auth.uid
         && request.resource.data.memberUids == [request.auth.uid];
@@ -62,7 +63,7 @@ service cloud.firestore {
     }
 
     match /baseBaskets/{basketId} {
-      allow read: if isMember(resource.data);
+      allow read: if resource == null || isMember(resource.data);
       allow create: if signedIn()
         && request.resource.data.ownerUid == request.auth.uid
         && request.resource.data.memberUids == [request.auth.uid];
@@ -80,7 +81,7 @@ service cloud.firestore {
     }
 
     match /plans/{planId} {
-      allow read: if isMember(resource.data);
+      allow read: if resource == null || isMember(resource.data);
       allow create: if signedIn()
         && request.resource.data.ownerUid == request.auth.uid
         && request.resource.data.memberUids == [request.auth.uid];

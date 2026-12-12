@@ -121,7 +121,7 @@ fun ListScreen(
             }
 
             val list = state.list
-            if (list == null) {
+            if (list == null || list.items.isEmpty()) {
                 KfEmptyState(
                     icon = R.drawable.ic_basket,
                     title = "Список пуст",
