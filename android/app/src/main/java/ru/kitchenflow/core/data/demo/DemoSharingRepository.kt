@@ -15,23 +15,8 @@ import ru.kitchenflow.core.domain.looksLikeEmail
 
 @Singleton
 class DemoSharingRepository @Inject constructor() : SharingRepository {
-    private val members = MutableStateFlow(
-        listOf(
-            Member(
-                uid = "demo-owner",
-                email = "you@example.com",
-                displayName = "Вы",
-                role = ShareRole.OWNER,
-                isCurrentUser = true,
-            ),
-            Member(
-                uid = "demo-editor",
-                email = "maxim@example.com",
-                displayName = "Максим",
-                role = ShareRole.EDITOR,
-            ),
-        ),
-    )
+    private val membersByType: Map<ShareEntityType, MutableStateFlow<List<Member>>> =
+        ShareEntityType.entries.associateWith { MutableStateFlow(initialMembers()) }
 
     private val pendingInvites = MutableStateFlow<List<PendingInvite>>(emptyList())
 
@@ -40,7 +25,7 @@ class DemoSharingRepository @Inject constructor() : SharingRepository {
     }
 
     override fun observeMembers(entityType: ShareEntityType): Flow<List<Member>> =
-        members.asStateFlow()
+        membersByType.getValue(entityType).asStateFlow()
 
     override fun observePendingInvites(): Flow<List<PendingInvite>> =
         pendingInvites.asStateFlow()
@@ -57,7 +42,7 @@ class DemoSharingRepository @Inject constructor() : SharingRepository {
         if (role == ShareRole.OWNER) {
             return Result.failure(IllegalArgumentException("Владелец уже есть"))
         }
-        members.update { current ->
+        membersByType.getValue(entityType).update { current ->
             if (current.any { it.email?.lowercase() == normalized }) {
                 current.map {
                     if (it.email?.lowercase() == normalized) it.copy(role = role) else it
@@ -83,4 +68,20 @@ class DemoSharingRepository @Inject constructor() : SharingRepository {
         pendingInvites.update { invites -> invites.filterNot { it.id == inviteId } }
         return Result.success(Unit)
     }
+
+    private fun initialMembers(): List<Member> = listOf(
+        Member(
+            uid = "demo-owner",
+            email = "you@example.com",
+            displayName = "Вы",
+            role = ShareRole.OWNER,
+            isCurrentUser = true,
+        ),
+        Member(
+            uid = "demo-editor",
+            email = "maxim@example.com",
+            displayName = "Максим",
+            role = ShareRole.EDITOR,
+        ),
+    )
 }

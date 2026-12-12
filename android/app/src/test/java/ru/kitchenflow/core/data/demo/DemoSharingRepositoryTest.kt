@@ -62,6 +62,35 @@ class DemoSharingRepositoryTest {
     }
 
     @Test
+    fun `base basket starts with its own owner and editor`() = runBlocking {
+        val repository = DemoSharingRepository()
+        val members = repository.observeMembers(ShareEntityType.BASE).first()
+
+        assertEquals(2, members.size)
+        assertEquals(ShareRole.OWNER, members.first().role)
+        assertTrue(members.any { it.role == ShareRole.EDITOR })
+    }
+
+    @Test
+    fun `inviting to the base basket does not change the list`() = runBlocking {
+        val repository = DemoSharingRepository()
+
+        assertTrue(
+            repository.invite(ShareEntityType.BASE, "olga@example.com", ShareRole.VIEWER).isSuccess,
+        )
+        val baseMembers = repository.observeMembers(ShareEntityType.BASE).first()
+        val listMembers = repository.observeMembers(ShareEntityType.LIST).first()
+
+        assertEquals(3, baseMembers.size)
+        assertEquals(
+            ShareRole.VIEWER,
+            baseMembers.first { it.email == "olga@example.com" }.role,
+        )
+        assertEquals(2, listMembers.size)
+        assertTrue(listMembers.none { it.email == "olga@example.com" })
+    }
+
+    @Test
     fun `pending invites start empty in demo mode`() = runBlocking {
         val repository = DemoSharingRepository()
 

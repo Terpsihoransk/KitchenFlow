@@ -83,7 +83,7 @@ class FirestoreSharingRepository @Inject constructor(
             return Result.failure(IllegalArgumentException("Владелец уже есть"))
         }
         val entityId = resolveEntityId(db, entityType, uid)
-            ?: return Result.failure(IllegalStateException("Сначала создайте список"))
+            ?: return Result.failure(IllegalStateException(missingEntityMessage(entityType)))
         return runCatching {
             val snapshot = db.collection(collection(entityType)).document(entityId).get().await()
             val knownEmails = (snapshot.get("memberProfiles") as? Map<*, *>)
@@ -341,6 +341,12 @@ class FirestoreSharingRepository @Inject constructor(
         ShareEntityType.LIST -> "lists"
         ShareEntityType.BASE -> "baseBaskets"
         ShareEntityType.PLAN -> "plans"
+    }
+
+    private fun missingEntityMessage(entityType: ShareEntityType): String = when (entityType) {
+        ShareEntityType.LIST -> "Сначала создайте список"
+        ShareEntityType.BASE -> "Сначала откройте «Базу»"
+        ShareEntityType.PLAN -> "План пока недоступен"
     }
 
     private fun currentUid(): String? = runCatching {
