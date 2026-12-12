@@ -70,7 +70,7 @@ fun FamilyScreen(
     viewModel: FamilyViewModel = hiltViewModel(),
 ) {
     val palette = LocalKfPalette.current
-    val selectedEntity by viewModel.selectedEntity.collectAsStateWithLifecycle()
+    val entityType = viewModel.entityType
     val members by viewModel.members.collectAsStateWithLifecycle()
     val pendingInvites by viewModel.pendingInvites.collectAsStateWithLifecycle()
     val sentInvites by viewModel.sentInvites.collectAsStateWithLifecycle()
@@ -98,32 +98,13 @@ fun FamilyScreen(
             color = palette.ink,
         )
         Text(
-            text = "Участники, роли и приглашения",
+            text = familySubtitle(entityType),
             style = MaterialTheme.typography.bodySmall,
             color = palette.muted,
         )
 
         Spacer(Modifier.height(14.dp))
         AccountCard(account = account, isDemo = isDemo)
-
-        Spacer(Modifier.height(10.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            ShareEntityChip(
-                type = ShareEntityType.LIST,
-                selected = selectedEntity == ShareEntityType.LIST,
-                onClick = { viewModel.selectEntity(ShareEntityType.LIST) },
-            )
-            ShareEntityChip(
-                type = ShareEntityType.BASE,
-                selected = selectedEntity == ShareEntityType.BASE,
-                onClick = { viewModel.selectEntity(ShareEntityType.BASE) },
-            )
-            ShareEntityChip(
-                type = ShareEntityType.PLAN,
-                selected = selectedEntity == ShareEntityType.PLAN,
-                onClick = { viewModel.selectEntity(ShareEntityType.PLAN) },
-            )
-        }
 
         Spacer(Modifier.height(18.dp))
         if (pendingInvites.isNotEmpty()) {
@@ -164,7 +145,7 @@ fun FamilyScreen(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = "УЧАСТНИКИ · ${entityTypeShortTitle(selectedEntity).uppercase()}",
+                text = "УЧАСТНИКИ",
                 style = MaterialTheme.typography.labelSmall,
                 color = palette.muted,
                 modifier = Modifier.weight(1f),
@@ -196,9 +177,10 @@ fun FamilyScreen(
                 Spacer(Modifier.width(10.dp))
                 Text(
                     text = stringResource(
-                        when (selectedEntity) {
+                        when (entityType) {
                             ShareEntityType.BASE -> R.string.family_placeholder_base
                             ShareEntityType.PLAN -> R.string.family_placeholder_plan
+                            ShareEntityType.RECIPE -> R.string.family_placeholder_recipe
                             ShareEntityType.LIST -> R.string.family_placeholder_list
                         },
                     ),
@@ -227,7 +209,7 @@ fun FamilyScreen(
 
         if (canLeave) {
             KfSecondaryButton(
-                text = leaveActionTitle(selectedEntity),
+                text = leaveActionTitle(entityType),
                 onClick = { showLeave = true },
                 modifier = Modifier
                     .fillMaxWidth()
@@ -246,7 +228,7 @@ fun FamilyScreen(
 
     if (showInvite) {
         InviteDialog(
-            entityType = selectedEntity,
+            entityType = entityType,
             onDismiss = { showInvite = false },
             onInvite = { email, role ->
                 viewModel.invite(email, role)
@@ -258,7 +240,7 @@ fun FamilyScreen(
     memberToRemove?.let { member ->
         RemoveMemberDialog(
             memberName = memberName(member),
-            entityType = selectedEntity,
+            entityType = entityType,
             onDismiss = { memberToRemove = null },
             onConfirm = {
                 viewModel.removeMember(member)
@@ -280,7 +262,7 @@ fun FamilyScreen(
 
     if (showLeave) {
         LeaveDialog(
-            entityType = selectedEntity,
+            entityType = entityType,
             onDismiss = { showLeave = false },
             onConfirm = {
                 viewModel.leave()
@@ -549,28 +531,32 @@ private fun RoleTag(role: ShareRole) {
     KfTag(text = role.title, background = background, color = color)
 }
 
+private fun familySubtitle(entityType: ShareEntityType): String = when (entityType) {
+    ShareEntityType.LIST -> "Участники списка"
+    ShareEntityType.BASE -> "Участники базы"
+    ShareEntityType.PLAN -> "Участники плана"
+    ShareEntityType.RECIPE -> "Участники рецепта"
+}
+
 private fun entityTypeTitle(entityType: ShareEntityType): String = when (entityType) {
     ShareEntityType.LIST -> "Список покупок"
     ShareEntityType.BASE -> "Базовая корзина"
     ShareEntityType.PLAN -> "План"
-}
-
-private fun entityTypeShortTitle(entityType: ShareEntityType): String = when (entityType) {
-    ShareEntityType.LIST -> "Список"
-    ShareEntityType.BASE -> "База"
-    ShareEntityType.PLAN -> "План"
+    ShareEntityType.RECIPE -> "Рецепт"
 }
 
 private fun entityTypeGenitive(entityType: ShareEntityType): String = when (entityType) {
     ShareEntityType.LIST -> "списка"
     ShareEntityType.BASE -> "базы"
     ShareEntityType.PLAN -> "плана"
+    ShareEntityType.RECIPE -> "рецепта"
 }
 
 private fun leaveActionTitle(entityType: ShareEntityType): String = when (entityType) {
     ShareEntityType.LIST -> "Покинуть список"
     ShareEntityType.BASE -> "Покинуть базу"
     ShareEntityType.PLAN -> "Покинуть план"
+    ShareEntityType.RECIPE -> "Покинуть рецепт"
 }
 
 private fun leaveDialogMessage(entityType: ShareEntityType): String = when (entityType) {
@@ -578,6 +564,7 @@ private fun leaveDialogMessage(entityType: ShareEntityType): String = when (enti
         "Общий список останется у владельца. Приложение откроет ваш собственный список."
     ShareEntityType.BASE -> "Общая база останется у владельца."
     ShareEntityType.PLAN -> "Общий план останется у владельца."
+    ShareEntityType.RECIPE -> "Общий рецепт останется у владельца."
 }
 
 private fun memberName(member: Member): String = member.displayName?.takeIf { it.isNotBlank() }
@@ -714,6 +701,7 @@ private fun InviteDialog(
                 when (entityType) {
                     ShareEntityType.BASE -> "Пригласить в базу"
                     ShareEntityType.PLAN -> "Пригласить в план"
+                    ShareEntityType.RECIPE -> "Пригласить в рецепт"
                     ShareEntityType.LIST -> "Пригласить в список"
                 },
             )
@@ -770,24 +758,6 @@ private fun InviteDialog(
             }
         },
     )
-}
-
-@Composable
-private fun ShareEntityChip(type: ShareEntityType, selected: Boolean, onClick: () -> Unit) {
-    val palette = LocalKfPalette.current
-    Surface(
-        onClick = onClick,
-        color = if (selected) palette.accent else palette.surface,
-        contentColor = if (selected) Color.White else palette.ink,
-        shape = RoundedCornerShape(9.dp),
-        border = BorderStroke(1.dp, if (selected) palette.accent else palette.border),
-    ) {
-        Text(
-            text = entityTypeShortTitle(type),
-            style = MaterialTheme.typography.labelMedium,
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
-        )
-    }
 }
 
 @Composable

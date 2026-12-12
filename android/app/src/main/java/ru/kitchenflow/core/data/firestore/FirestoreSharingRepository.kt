@@ -51,26 +51,29 @@ class FirestoreSharingRepository @Inject constructor(
     val isAvailable: Boolean get() = firestore != null
 
     @OptIn(ExperimentalCoroutinesApi::class)
-    override fun observeMembers(entityType: ShareEntityType): Flow<List<Member>> =
-        membershipSignal.changed.flatMapLatest {
-            flow {
-                val db = firestore
-                val uid = currentUid()
-                if (db == null || uid == null) {
-                    emit(emptyList())
-                    return@flow
-                }
-                val entityId = resolveEntityId(db, entityType, uid)
-                if (entityId == null) {
-                    emit(emptyList())
-                    return@flow
-                }
-                emitAll(observeEntity(db, entityType, entityId, uid))
+    override fun observeMembers(
+        entityType: ShareEntityType,
+        entityId: String?,
+    ): Flow<List<Member>> = membershipSignal.changed.flatMapLatest {
+        flow {
+            val db = firestore
+            val uid = currentUid()
+            if (db == null || uid == null) {
+                emit(emptyList())
+                return@flow
             }
+            val targetId = entityId ?: resolveEntityId(db, entityType, uid)
+            if (targetId == null) {
+                emit(emptyList())
+                return@flow
+            }
+            emitAll(observeEntity(db, entityType, targetId, uid))
         }
+    }
 
     override suspend fun invite(
         entityType: ShareEntityType,
+        entityId: String?,
         email: String,
         role: ShareRole,
     ): Result<Unit> {
@@ -83,10 +86,10 @@ class FirestoreSharingRepository @Inject constructor(
         if (role == ShareRole.OWNER) {
             return Result.failure(IllegalArgumentException("Владелец уже есть"))
         }
-        val entityId = resolveEntityId(db, entityType, uid)
+        val targetId = entityId ?: resolveEntityId(db, entityType, uid)
             ?: return Result.failure(IllegalStateException(missingEntityMessage(entityType)))
         return runCatching {
-            val snapshot = db.collection(collection(entityType)).document(entityId).get().await()
+            val snapshot = db.collection(collection(entityType)).document(targetId).get().await()
             val knownEmails = (snapshot.get("memberProfiles") as? Map<*, *>)
                 ?.values
                 ?.mapNotNull { (it as? Map<*, *>)?.get("email") as? String }
@@ -97,12 +100,12 @@ class FirestoreSharingRepository @Inject constructor(
             }
 
             val now = Timestamp.now()
-            val inviteId = "${entityType.name}_${entityId}_$normalized"
+            val inviteId = "${entityType.name}_${targetId}_$normalized"
             db.collection(INVITES).document(inviteId)
                 .set(
                     mapOf(
                         "entityType" to entityType.name,
-                        "entityId" to entityId,
+                        "entityId" to targetId,
                         "toEmailLower" to normalized,
                         "toUid" to null,
                         "role" to role.name.lowercase(),
@@ -279,14 +282,14 @@ class FirestoreSharingRepository @Inject constructor(
             }
             val entityType = invite.getString("entityType")
                 ?.let { runCatching { ShareEntityType.valueOf(it) }.getOrNull() }
-                ?: throw IllegalStateException("Неизвестный тип списка")
+                ?: throw IllegalStateException("Неизвестный тип объекта")
             val entityId = invite.getString("entityId")
-                ?: throw IllegalStateException("Список не найден")
+                ?: throw IllegalStateException("Объект не найден")
             val role = invite.getString("role") ?: "viewer"
             val fromUid = invite.getString("fromUid")
             val entityRef = db.collection(collection(entityType)).document(entityId)
             val entity = entityRef.get().await()
-            if (!entity.exists()) throw IllegalStateException("Список больше не доступен")
+            if (!entity.exists()) throw IllegalStateException("Объект больше не доступен")
 
             val members = (entity.get("memberUids") as? List<*>)
                 ?.filterIsInstance<String>()
@@ -487,12 +490,14 @@ class FirestoreSharingRepository @Inject constructor(
         ShareEntityType.LIST -> "lists"
         ShareEntityType.BASE -> "baseBaskets"
         ShareEntityType.PLAN -> "plans"
+        ShareEntityType.RECIPE -> "recipes"
     }
 
     private fun missingEntityMessage(entityType: ShareEntityType): String = when (entityType) {
         ShareEntityType.LIST -> "Сначала создайте список"
         ShareEntityType.BASE -> "Сначала откройте «Базу»"
         ShareEntityType.PLAN -> "Сначала откройте «План»"
+        ShareEntityType.RECIPE -> "Сначала откройте рецепт"
     }
 
     private fun currentUid(): String? = runCatching {

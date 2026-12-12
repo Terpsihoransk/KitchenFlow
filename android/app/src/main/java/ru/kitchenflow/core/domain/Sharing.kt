@@ -6,12 +6,13 @@ enum class ShareEntityType {
     LIST,
     BASE,
     PLAN,
+    RECIPE,
 }
 
 enum class ShareRole(val title: String) {
     OWNER("Владелец"),
-    EDITOR("Редактор"),
-    VIEWER("Читатель"),
+    EDITOR("Семья"),
+    VIEWER("Друзья"),
 }
 
 data class Member(

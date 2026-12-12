@@ -38,6 +38,7 @@ import kotlinx.coroutines.launch
 import ru.kitchenflow.core.auth.Account
 import ru.kitchenflow.core.designsystem.KfOfflineBanner
 import ru.kitchenflow.core.designsystem.LocalKfPalette
+import ru.kitchenflow.core.domain.ShareEntityType
 import ru.kitchenflow.feature.base.BaseScreen
 import ru.kitchenflow.feature.family.FamilyScreen
 import ru.kitchenflow.feature.list.ListScreen
@@ -60,8 +61,10 @@ fun MainScaffold(
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
+    val isFamilyRoute = currentRoute == Routes.FAMILY
     val showBottomBar = currentRoute == null ||
-        TopDestination.entries.any { it.route == currentRoute }
+        TopDestination.entries.any { it.route == currentRoute } ||
+        isFamilyRoute
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val onSoon: (String) -> Unit = { message ->
@@ -95,16 +98,24 @@ fun MainScaffold(
                     tonalElevation = 0.dp,
                 ) {
                     TopDestination.entries.forEach { destination ->
-                        val selected = currentRoute == destination.route
+                        val selected = currentRoute == destination.route ||
+                            (destination == TopDestination.FAMILY && isFamilyRoute)
                         NavigationBarItem(
                             selected = selected,
                             onClick = {
-                                navController.navigate(destination.route) {
+                                val target = if (destination == TopDestination.FAMILY) {
+                                    Routes.family()
+                                } else {
+                                    destination.route
+                                }
+                                navController.navigate(target) {
                                     popUpTo(navController.graph.findStartDestination().id) {
                                         saveState = true
                                     }
                                     launchSingleTop = true
-                                    restoreState = true
+                                    // Вкладка «Семья» всегда открывает активный список, а не
+                                    // последнюю сущность, к которой пришли из «Поделиться».
+                                    restoreState = destination != TopDestination.FAMILY
                                 }
                             },
                             icon = {
@@ -163,7 +174,12 @@ fun MainScaffold(
                 modifier = Modifier.weight(1f),
             ) {
                 composable(TopDestination.LIST.route) {
-                    ListScreen(onSoon = onSoon)
+                    ListScreen(
+                        onSoon = onSoon,
+                        onShare = { listId ->
+                            navController.navigate(Routes.family(ShareEntityType.LIST, listId))
+                        },
+                    )
                 }
                 composable(TopDestination.RECIPES.route) {
                     RecipesScreen(
@@ -186,6 +202,9 @@ fun MainScaffold(
                         },
                         onEdit = { id ->
                             navController.navigate(Routes.recipeEditor(id))
+                        },
+                        onShare = { recipeId ->
+                            navController.navigate(Routes.family(ShareEntityType.RECIPE, recipeId))
                         },
                         onSoon = onSoon,
                     )
@@ -220,12 +239,32 @@ fun MainScaffold(
                                 restoreState = true
                             }
                         },
+                        onShare = { planId ->
+                            navController.navigate(Routes.family(ShareEntityType.PLAN, planId))
+                        },
                     )
                 }
                 composable(TopDestination.BASE.route) {
-                    BaseScreen(onSoon = onSoon)
+                    BaseScreen(
+                        onSoon = onSoon,
+                        onShare = { baseId ->
+                            navController.navigate(Routes.family(ShareEntityType.BASE, baseId))
+                        },
+                    )
                 }
-                composable(TopDestination.FAMILY.route) {
+                composable(
+                    route = Routes.FAMILY,
+                    arguments = listOf(
+                        navArgument("entityType") {
+                            type = NavType.StringType
+                            defaultValue = ""
+                        },
+                        navArgument("entityId") {
+                            type = NavType.StringType
+                            defaultValue = ""
+                        },
+                    ),
+                ) {
                     FamilyScreen(
                         account = account,
                         isDemo = isDemo,

@@ -92,6 +92,7 @@ fun PlanScreen(
     onSoon: (String) -> Unit,
     onOpenRecipe: (String) -> Unit,
     onOpenList: () -> Unit,
+    onShare: (String?) -> Unit,
     viewModel: PlanViewModel = hiltViewModel(),
 ) {
     val palette = LocalKfPalette.current
@@ -124,6 +125,23 @@ fun PlanScreen(
                 color = palette.ink,
                 modifier = Modifier.weight(1f),
             )
+            Surface(
+                onClick = { onShare(state.plan?.id) },
+                color = palette.surface,
+                shape = RoundedCornerShape(11.dp),
+                border = BorderStroke(1.dp, palette.border),
+                modifier = Modifier.size(40.dp),
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_share),
+                        contentDescription = "Поделиться",
+                        tint = palette.ink,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+            }
+            Spacer(Modifier.width(6.dp))
             KfIconTile(
                 icon = R.drawable.ic_calendar,
                 size = 40,

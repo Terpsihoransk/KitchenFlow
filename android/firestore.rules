@@ -139,6 +139,8 @@ service cloud.firestore {
           && get(/databases/$(database)/documents/baseBaskets/$(entityId)).data.roles[request.auth.uid] in ['owner', 'editor'])
         || (entityType == 'PLAN'
           && get(/databases/$(database)/documents/plans/$(entityId)).data.roles[request.auth.uid] in ['owner', 'editor'])
+        || (entityType == 'RECIPE'
+          && get(/databases/$(database)/documents/recipes/$(entityId)).data.roles[request.auth.uid] in ['owner', 'editor'])
       );
     }
 
@@ -152,11 +154,14 @@ service cloud.firestore {
 
     match /recipes/{recipeId} {
       // resource == null — это проверка «документ уже есть?» перед созданием.
-      allow read: if resource == null || isMember(resource.data);
+      allow read: if resource == null || isMember(resource.data) || hasPendingInvite('RECIPE', recipeId);
       allow create: if signedIn()
         && request.resource.data.ownerUid == request.auth.uid
         && request.resource.data.memberUids == [request.auth.uid];
-      allow update: if canEdit(resource.data) && membershipUntouched();
+      allow update: if (canEdit(resource.data) && membershipUntouched())
+        || selfJoin('RECIPE', recipeId)
+        || ownerRemovedMembers()
+        || selfLeave();
       allow delete: if isOwner(resource.data);
     }
 
@@ -231,7 +236,7 @@ service cloud.firestore {
         && request.resource.data.fromUid == request.auth.uid
         && request.resource.data.status == 'PENDING'
         && request.resource.data.role in ['editor', 'viewer']
-        && request.resource.data.entityType in ['LIST', 'BASE', 'PLAN']
+        && request.resource.data.entityType in ['LIST', 'BASE', 'PLAN', 'RECIPE']
         && request.resource.data.toEmailLower == request.resource.data.toEmailLower.lower()
         && request.resource.data.toEmailLower.split('@').size() == 2
         && request.resource.data.toEmailLower.split('@')[0].size() > 0

@@ -31,24 +31,27 @@ class SharingRepositoryRouter @Inject constructor(
         .distinctUntilChanged()
 
     @OptIn(ExperimentalCoroutinesApi::class)
-    override fun observeMembers(entityType: ShareEntityType): Flow<List<Member>> =
-        useFirestore.flatMapLatest { useRemote ->
-            if (useRemote) {
-                firestore.observeMembers(entityType).catch { emit(emptyList()) }
-            } else {
-                demo.observeMembers(entityType)
-            }
+    override fun observeMembers(
+        entityType: ShareEntityType,
+        entityId: String?,
+    ): Flow<List<Member>> = useFirestore.flatMapLatest { useRemote ->
+        if (useRemote) {
+            firestore.observeMembers(entityType, entityId).catch { emit(emptyList()) }
+        } else {
+            demo.observeMembers(entityType, entityId)
         }
+    }
 
     override suspend fun invite(
         entityType: ShareEntityType,
+        entityId: String?,
         email: String,
         role: ShareRole,
     ): Result<Unit> =
         if (useFirestore.first()) {
-            firestore.invite(entityType, email, role)
+            firestore.invite(entityType, entityId, email, role)
         } else {
-            demo.invite(entityType, email, role)
+            demo.invite(entityType, entityId, email, role)
         }
 
     override suspend fun currentEntityId(entityType: ShareEntityType): String? =

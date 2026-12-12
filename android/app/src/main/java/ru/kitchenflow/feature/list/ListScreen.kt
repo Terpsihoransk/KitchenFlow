@@ -75,6 +75,7 @@ private const val DEFAULT_LIST_TITLE = "Покупки"
 @Composable
 fun ListScreen(
     onSoon: (String) -> Unit,
+    onShare: (String?) -> Unit,
     viewModel: ListViewModel = hiltViewModel(),
 ) {
     val palette = LocalKfPalette.current
@@ -170,7 +171,7 @@ fun ListScreen(
                         }
                     }
                     Surface(
-                        onClick = { onSoon("Шеринг списка появится в следующем шаге") },
+                        onClick = { onShare(state.activeListId) },
                         color = palette.surface,
                         shape = RoundedCornerShape(12.dp),
                         border = BorderStroke(1.dp, palette.border),

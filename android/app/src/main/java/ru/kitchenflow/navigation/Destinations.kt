@@ -1,15 +1,29 @@
 package ru.kitchenflow.navigation
 
+import android.net.Uri
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import ru.kitchenflow.R
+import ru.kitchenflow.core.domain.ShareEntityType
 
 object Routes {
     const val RECIPE_DETAIL = "recipe/{recipeId}"
     const val RECIPE_EDITOR = "recipe/{recipeId}/edit"
 
+    /** «Семья и друзья» для конкретной сущности: из кнопок «Поделиться» на экранах. */
+    const val FAMILY = "family?entityType={entityType}&entityId={entityId}"
+
     fun recipeDetail(recipeId: String) = "recipe/$recipeId"
     fun recipeEditor(recipeId: String) = "recipe/$recipeId/edit"
+
+    fun family(
+        entityType: ShareEntityType = ShareEntityType.LIST,
+        entityId: String? = null,
+    ): String {
+        val base = "family?entityType=${entityType.name}"
+        val id = entityId?.takeIf { it.isNotBlank() }?.let(Uri::encode) ?: return base
+        return "$base&entityId=$id"
+    }
 }
 
 enum class TopDestination(

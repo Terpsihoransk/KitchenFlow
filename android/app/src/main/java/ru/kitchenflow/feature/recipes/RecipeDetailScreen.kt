@@ -71,6 +71,7 @@ import ru.kitchenflow.core.domain.RecipeStep
 fun RecipeDetailScreen(
     onBack: () -> Unit,
     onEdit: (String) -> Unit,
+    onShare: (String) -> Unit,
     onSoon: (String) -> Unit,
     viewModel: RecipeDetailViewModel = hiltViewModel(),
 ) {
@@ -124,7 +125,7 @@ fun RecipeDetailScreen(
             RoundIconButton(
                 icon = R.drawable.ic_share,
                 contentDescription = "Поделиться",
-                onClick = { onSoon("Шеринг рецепта появится в следующем шаге") },
+                onClick = { state.recipe?.let { recipe -> onShare(recipe.id) } },
             )
         }
 

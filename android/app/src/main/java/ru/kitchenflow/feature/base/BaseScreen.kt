@@ -35,6 +35,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -46,6 +47,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.launch
 import ru.kitchenflow.R
 import ru.kitchenflow.core.designsystem.KfEmptyState
 import ru.kitchenflow.core.designsystem.LocalKfPalette
@@ -56,10 +58,12 @@ import ru.kitchenflow.core.domain.Unit as ProductUnit
 @Composable
 fun BaseScreen(
     onSoon: (String) -> Unit,
+    onShare: (String?) -> Unit,
     viewModel: BaseBasketViewModel = hiltViewModel(),
 ) {
     val palette = LocalKfPalette.current
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
     var showAdd by remember { mutableStateOf(false) }
     var selectedItem by remember { mutableStateOf<BaseItem?>(null) }
 
@@ -88,7 +92,7 @@ fun BaseScreen(
                     )
                 }
                 Surface(
-                    onClick = { onSoon("Шеринг базы появится в следующем шаге") },
+                    onClick = { scope.launch { onShare(viewModel.currentEntityId()) } },
                     color = palette.surface,
                     shape = RoundedCornerShape(12.dp),
                     border = BorderStroke(1.dp, palette.border),

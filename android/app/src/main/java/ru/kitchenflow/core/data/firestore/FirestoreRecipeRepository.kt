@@ -114,7 +114,10 @@ class FirestoreRecipeRepository @Inject constructor(
             } else {
                 dto.copy(roles = mapOf(dto.ownerUid to "owner"))
             }
-            ref.set(toSave.toMap()).await()
+            val data = toSave.toMap().toMutableMap()
+            // memberProfiles пишут приглашения; полная перезапись документа их не теряет.
+            (existing.get("memberProfiles") as? Map<*, *>)?.let { data["memberProfiles"] = it }
+            ref.set(data).await()
             Unit
         }
     }
