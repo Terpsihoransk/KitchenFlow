@@ -1,3 +1,4 @@
+import java.util.Properties
 import org.gradle.jvm.toolchain.JavaLanguageVersion
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
@@ -20,6 +21,12 @@ val webClientId = providers.gradleProperty("KITCHENFLOW_WEB_CLIENT_ID")
     .get()
     .replace("\"", "\\\"")
 
+// Релизная подпись лежит вне git: android/keystore.properties и сам keystore.
+val keystoreProperties = Properties().apply {
+    val file = rootProject.file("keystore.properties")
+    if (file.exists()) file.inputStream().use { load(it) }
+}
+
 android {
     namespace = "ru.kitchenflow"
     compileSdk = 37
@@ -28,8 +35,8 @@ android {
         applicationId = "ru.kitchenflow"
         minSdk = 26
         targetSdk = 37
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.9.0"
 
         buildConfigField("String", "WEB_CLIENT_ID", "\"$webClientId\"")
     }
@@ -44,8 +51,20 @@ android {
         targetCompatibility = JavaVersion.VERSION_25
     }
 
+    signingConfigs {
+        if (keystoreProperties.getProperty("storeFile") != null) {
+            create("release") {
+                storeFile = rootProject.file(keystoreProperties.getProperty("storeFile"))
+                storePassword = keystoreProperties.getProperty("storePassword")
+                keyAlias = keystoreProperties.getProperty("keyAlias")
+                keyPassword = keystoreProperties.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
+            signingConfig = signingConfigs.findByName("release")
             isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
