@@ -14,6 +14,7 @@ import java.time.LocalDate
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
@@ -23,6 +24,8 @@ import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.tasks.await
+import ru.kitchenflow.core.data.ActiveListStore
+import ru.kitchenflow.core.data.ListSelection
 import ru.kitchenflow.core.data.MembershipSignal
 import ru.kitchenflow.core.data.ShoppingListRepository
 import ru.kitchenflow.core.domain.Category
@@ -40,6 +43,7 @@ import ru.kitchenflow.core.domain.toShoppingItem
 class FirestoreShoppingListRepository @Inject constructor(
     @ApplicationContext context: Context,
     private val membershipSignal: MembershipSignal,
+    private val activeListStore: ActiveListStore,
 ) : ShoppingListRepository {
 
     private val firestore: FirebaseFirestore? by lazy {
@@ -203,6 +207,19 @@ class FirestoreShoppingListRepository @Inject constructor(
         }
     }
 
+    override suspend fun activateList(listId: String): Result<kotlin.Unit> {
+        val db = firestore ?: return Result.failure(IllegalStateException("Firebase не настроен"))
+        val uid = currentUid() ?: return Result.failure(IllegalStateException("Нет пользователя"))
+        return runCatching {
+            if (!isMember(db, listId, uid)) {
+                throw IllegalStateException("Нет доступа к списку")
+            }
+            activeListStore.set(uid, listId)
+            membershipSignal.notifyChanged()
+            kotlin.Unit
+        }
+    }
+
     override suspend fun applyPreview(preview: ShoppingListPreview): Result<kotlin.Unit> {
         val db = firestore ?: return Result.failure(IllegalStateException("Firebase не настроен"))
         val uid = currentUid() ?: return Result.failure(IllegalStateException("Нет пользователя"))
@@ -315,14 +332,18 @@ class FirestoreShoppingListRepository @Inject constructor(
     }
 
     private suspend fun resolveListId(db: FirebaseFirestore, uid: String): String {
-        val existing = db.collection(LISTS)
-            .whereArrayContains("memberUids", uid)
-            .whereEqualTo("deleted", false)
-            .orderBy("updatedAt", Query.Direction.DESCENDING)
-            .limit(1)
-            .get()
-            .await()
-        existing.documents.firstOrNull()?.id?.let { return it }
+        val storedId = activeListStore.get(uid)
+        val candidates = if (storedId != null && hasAccess(db, storedId, uid)) {
+            listOf(storedId)
+        } else {
+            findListIds(db, uid)
+        }
+
+        val chosenId = ListSelection.choose(storedId, candidates)
+        if (chosenId != null) {
+            if (chosenId != storedId) activeListStore.set(uid, chosenId)
+            return chosenId
+        }
 
         val id = listId(uid)
         val ref = db.collection(LISTS).document(id)
@@ -344,7 +365,43 @@ class FirestoreShoppingListRepository @Inject constructor(
                 deleted = false,
             ).toMap(),
         ).await()
+        activeListStore.set(uid, id)
         return id
+    }
+
+    private suspend fun findListIds(db: FirebaseFirestore, uid: String): List<String> =
+        db.collection(LISTS)
+            .whereArrayContains("memberUids", uid)
+            .whereEqualTo("deleted", false)
+            .orderBy("updatedAt", Query.Direction.DESCENDING)
+            .limit(1)
+            .get()
+            .await()
+            .documents
+            .map { it.id }
+
+    /** Сохранённый id мог устареть: список удалили или доступ отозвали. */
+    private suspend fun hasAccess(
+        db: FirebaseFirestore,
+        listId: String,
+        uid: String,
+    ): Boolean = try {
+        isMember(db, listId, uid)
+    } catch (error: CancellationException) {
+        throw error
+    } catch (_: Exception) {
+        false
+    }
+
+    private suspend fun isMember(
+        db: FirebaseFirestore,
+        listId: String,
+        uid: String,
+    ): Boolean {
+        val snapshot = db.collection(LISTS).document(listId).get().await()
+        if (!snapshot.exists()) return false
+        val list = ShoppingListDto.fromSnapshot(snapshot)
+        return !list.deleted && uid in list.memberUids
     }
 
     private fun itemRef(db: FirebaseFirestore, listId: String, itemId: String) = db
