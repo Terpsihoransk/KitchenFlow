@@ -19,17 +19,12 @@ sdk.dir=C\:\\Users\\arsen\\AppData\\Local\\Android\\Sdk
 
 ## 3. Firebase
 
-1. Создайте проект в [Firebase Console](https://console.firebase.google.com/).
-2. Добавьте Android-приложение с package name `ru.kitchenflow`.
-3. Добавьте SHA-1 debug-подписи:
-   `keytool -list -v -keystore %USERPROFILE%\.android\debug.keystore -alias androiddebugkey -storepass android -keypass android`
-4. Включите Authentication → Google.
-5. Создайте Firestore в тестовом режиме, затем задеплойте правила из `firestore.rules`.
-6. Скачайте `google-services.json` в `android/app/google-services.json`.
-7. Web OAuth client ID пока можно не задавать: оставьте строку `KITCHENFLOW_WEB_CLIENT_ID` закомментированной в `android/gradle.properties`. Для реального входа добавьте позже:
+Пошаговая настройка проекта, OAuth, Firestore, офлайн-кэша и двух устройств: [`FIREBASE-SETUP.md`](FIREBASE-SETUP.md).
 
-```properties
-KITCHENFLOW_WEB_CLIENT_ID=1234567890-xxxxxxxx.apps.googleusercontent.com
+Коротко: положите `google-services.json` в `android/app/`, задайте `KITCHENFLOW_WEB_CLIENT_ID` в `android/gradle.properties`, задеплойте `firestore.rules` и `firestore.indexes.json`. Проверка конфигурации:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\check-firebase.ps1
 ```
 
 Без `google-services.json` и Web Client ID проект собирается, но вход отключён. В debug-сборке доступен демо-режим.
