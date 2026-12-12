@@ -32,6 +32,15 @@ data class PendingInvite(
     val createdAt: Instant?,
 )
 
+data class SentInvite(
+    val id: String,
+    val toEmail: String,
+    val role: ShareRole,
+    val entityType: ShareEntityType,
+    val status: String,
+    val createdAt: Instant?,
+)
+
 private val EMAIL_PATTERN = Regex("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$")
 
 fun String.looksLikeEmail(): Boolean = EMAIL_PATTERN.matches(trim().lowercase())

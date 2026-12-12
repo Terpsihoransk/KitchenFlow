@@ -18,6 +18,7 @@ import kotlinx.coroutines.launch
 import ru.kitchenflow.core.data.SharingRepository
 import ru.kitchenflow.core.domain.Member
 import ru.kitchenflow.core.domain.PendingInvite
+import ru.kitchenflow.core.domain.SentInvite
 import ru.kitchenflow.core.domain.ShareEntityType
 import ru.kitchenflow.core.domain.ShareRole
 import ru.kitchenflow.core.domain.looksLikeEmail
@@ -41,6 +42,14 @@ class FamilyViewModel @Inject constructor(
 
     val pendingInvites: StateFlow<List<PendingInvite>> = sharingRepository
         .observePendingInvites()
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = emptyList(),
+        )
+
+    val sentInvites: StateFlow<List<SentInvite>> = sharingRepository
+        .observeSentInvites()
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5_000),
@@ -131,6 +140,16 @@ class FamilyViewModel @Inject constructor(
                 .onSuccess { _events.send("Приглашение отклонено") }
                 .onFailure { error ->
                     _events.send(error.message ?: "Не удалось отклонить приглашение")
+                }
+        }
+    }
+
+    fun cancelInvite(inviteId: String) {
+        viewModelScope.launch {
+            sharingRepository.cancelInvite(inviteId)
+                .onSuccess { _events.send("Приглашение отменено") }
+                .onFailure { error ->
+                    _events.send(error.message ?: "Не удалось отменить приглашение")
                 }
         }
     }

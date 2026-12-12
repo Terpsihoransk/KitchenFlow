@@ -26,6 +26,7 @@ import ru.kitchenflow.core.data.MembershipSignal
 import ru.kitchenflow.core.data.SharingRepository
 import ru.kitchenflow.core.domain.Member
 import ru.kitchenflow.core.domain.PendingInvite
+import ru.kitchenflow.core.domain.SentInvite
 import ru.kitchenflow.core.domain.ShareEntityType
 import ru.kitchenflow.core.domain.ShareRole
 import ru.kitchenflow.core.domain.looksLikeEmail
@@ -239,6 +240,28 @@ class FirestoreSharingRepository @Inject constructor(
         awaitClose { registration.remove() }
     }
 
+    override fun observeSentInvites(): Flow<List<SentInvite>> = callbackFlow {
+        val db = firestore
+        val uid = currentUid()
+        if (db == null || uid == null) {
+            trySend(emptyList())
+            close()
+            return@callbackFlow
+        }
+        val registration: ListenerRegistration = db.collection(INVITES)
+            .whereEqualTo("fromUid", uid)
+            .whereEqualTo("status", "PENDING")
+            .orderBy("createdAt", Query.Direction.DESCENDING)
+            .addSnapshotListener { snapshot, error ->
+                if (error != null) {
+                    close(error)
+                    return@addSnapshotListener
+                }
+                trySend(snapshot?.documents?.mapNotNull { it.toSentInvite() }.orEmpty())
+            }
+        awaitClose { registration.remove() }
+    }
+
     override suspend fun acceptInvite(inviteId: String): Result<Unit> {
         val db = firestore ?: return Result.failure(IllegalStateException("Firebase не настроен"))
         val email = currentEmail() ?: return Result.failure(IllegalStateException("Нет пользователя"))
@@ -333,6 +356,18 @@ class FirestoreSharingRepository @Inject constructor(
         }
     }
 
+    override suspend fun cancelInvite(inviteId: String): Result<Unit> {
+        val db = firestore ?: return Result.failure(IllegalStateException("Firebase не настроен"))
+        return runCatching {
+            db.collection(INVITES).document(inviteId).delete().await()
+            Unit
+        }.recoverCatching { error ->
+            throw IllegalStateException(
+                error.message?.takeIf { it.isNotBlank() } ?: "Не удалось отменить приглашение",
+            )
+        }
+    }
+
     private fun DocumentSnapshot.toPendingInvite(): PendingInvite? {
         val entityType = getString("entityType")
             ?.let { runCatching { ShareEntityType.valueOf(it) }.getOrNull() }
@@ -348,6 +383,23 @@ class FirestoreSharingRepository @Inject constructor(
             fromName = getString("fromName"),
             fromEmail = getString("fromEmail"),
             role = role,
+            createdAt = getTimestamp("createdAt")?.toDate()?.toInstant(),
+        )
+    }
+
+    private fun DocumentSnapshot.toSentInvite(): SentInvite? {
+        val entityType = getString("entityType")
+            ?.let { runCatching { ShareEntityType.valueOf(it) }.getOrNull() }
+            ?: return null
+        val role = getString("role")
+            ?.let { runCatching { ShareRole.valueOf(it.uppercase()) }.getOrNull() }
+            ?: ShareRole.VIEWER
+        return SentInvite(
+            id = id,
+            toEmail = getString("toEmailLower").orEmpty(),
+            role = role,
+            entityType = entityType,
+            status = getString("status") ?: "PENDING",
             createdAt = getTimestamp("createdAt")?.toDate()?.toInstant(),
         )
     }
