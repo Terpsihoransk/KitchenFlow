@@ -40,18 +40,19 @@ object ShoppingListMerger {
                 } else {
                     current.sources + source
                 }
+                val currentUpper = current.qtyMax ?: current.qty
+                val incomingUpper = ingredient.qtyMax?.times(factor) ?: qty
+                val hasRange = current.qtyMax != null || ingredient.qtyMax != null
                 items[index] = current.copy(
                     qty = when {
                         current.qty != null && qty != null -> current.qty + qty
                         current.qty != null -> current.qty
                         else -> qty
                     },
-                    qtyMax = when {
-                        current.qtyMax != null && ingredient.qtyMax != null ->
-                            current.qtyMax + ingredient.qtyMax * factor
-                        current.qtyMax != null -> current.qtyMax
-                        ingredient.qtyMax != null -> ingredient.qtyMax * factor
-                        else -> null
+                    qtyMax = if (!hasRange) {
+                        null
+                    } else {
+                        (currentUpper ?: 0.0) + (incomingUpper ?: 0.0)
                     },
                     sources = mergedSources,
                 )

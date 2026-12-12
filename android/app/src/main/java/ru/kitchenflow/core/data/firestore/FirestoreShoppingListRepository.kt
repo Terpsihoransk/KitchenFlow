@@ -244,23 +244,24 @@ class FirestoreShoppingListRepository @Inject constructor(
             preview.toUpdate.forEach { item ->
                 val id = item.existingId ?: return@forEach
                 val shoppingItem = item.toShoppingItem(id)
-                batch.update(
-                    itemsRef.document(id),
-                    mapOf(
-                        "name" to shoppingItem.name,
-                        "normalizedName" to shoppingItem.normalizedName,
-                        "qty" to shoppingItem.qty,
-                        "qtyMax" to shoppingItem.qtyMax,
-                        "unit" to shoppingItem.unit.name,
-                        "checked" to shoppingItem.checked,
-                        "checkedBy" to shoppingItem.checkedBy,
-                        "note" to shoppingItem.note,
-                        "category" to shoppingItem.category.name,
-                        "sources" to shoppingItem.sources.map { it.toDto().toMap() },
-                        "updatedAt" to now,
-                        "updatedBy" to uid,
-                    ),
+                val updates = mutableMapOf<String, Any?>(
+                    "name" to shoppingItem.name,
+                    "normalizedName" to shoppingItem.normalizedName,
+                    "qty" to shoppingItem.qty,
+                    "qtyMax" to shoppingItem.qtyMax,
+                    "unit" to shoppingItem.unit.name,
+                    "note" to shoppingItem.note,
+                    "category" to shoppingItem.category.name,
+                    "sources" to shoppingItem.sources.map { it.toDto().toMap() },
+                    "updatedAt" to now,
+                    "updatedBy" to uid,
                 )
+                if (!preview.keepChecked) {
+                    updates["checked"] = false
+                    updates["checkedBy"] = null
+                    updates["checkedAt"] = null
+                }
+                batch.update(itemsRef.document(id), updates)
             }
 
             preview.toRemove.forEach { item ->

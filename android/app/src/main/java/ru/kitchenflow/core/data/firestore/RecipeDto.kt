@@ -16,6 +16,7 @@ data class RecipeDto(
     val id: String = "",
     val ownerUid: String = "",
     val memberUids: List<String> = emptyList(),
+    val roles: Map<String, String> = emptyMap(),
     val title: String = "",
     val description: String = "",
     val servings: Int = 1,
@@ -53,6 +54,7 @@ data class RecipeDto(
     fun toMap(): Map<String, Any?> = mapOf(
         "ownerUid" to ownerUid,
         "memberUids" to memberUids,
+        "roles" to roles,
         "title" to title,
         "description" to description,
         "servings" to servings,
@@ -107,6 +109,10 @@ data class RecipeDto(
                 id = snapshot.id,
                 ownerUid = data["ownerUid"] as? String ?: "",
                 memberUids = (data["memberUids"] as? List<*>)?.filterIsInstance<String>() ?: emptyList(),
+                roles = (data["roles"] as? Map<*, *>)
+                    ?.entries
+                    ?.associate { it.key.toString() to it.value.toString() }
+                    ?: emptyMap(),
                 title = data["title"] as? String ?: "",
                 description = data["description"] as? String ?: "",
                 servings = (data["servings"] as? Number)?.toInt() ?: 1,

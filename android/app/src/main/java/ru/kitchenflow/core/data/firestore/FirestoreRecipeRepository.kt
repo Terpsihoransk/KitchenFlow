@@ -93,10 +93,28 @@ class FirestoreRecipeRepository @Inject constructor(
             memberUids = recipe.memberUids.ifEmpty { listOf(uid) },
         )
         return runCatching {
-            db.collection("recipes")
-                .document(prepared.id)
-                .set(prepared.toDto().copy(updatedAt = Timestamp.now()).toMap())
-                .await()
+            val ref = db.collection("recipes").document(prepared.id)
+            val existing = ref.get().await()
+            val dto = prepared.toDto().copy(updatedAt = Timestamp.now())
+            val toSave = if (existing.exists()) {
+                val ownerUid = existing.getString("ownerUid") ?: dto.ownerUid
+                val memberUids = (existing.get("memberUids") as? List<*>)
+                    ?.filterIsInstance<String>()
+                    ?: dto.memberUids
+                val roles = (existing.get("roles") as? Map<*, *>)
+                    ?.entries
+                    ?.associate { it.key.toString() to it.value.toString() }
+                    ?: mapOf(ownerUid to "owner")
+                dto.copy(
+                    ownerUid = ownerUid,
+                    memberUids = memberUids,
+                    roles = roles,
+                    createdAt = existing.getTimestamp("createdAt") ?: dto.createdAt,
+                )
+            } else {
+                dto.copy(roles = mapOf(dto.ownerUid to "owner"))
+            }
+            ref.set(toSave.toMap()).await()
             Unit
         }
     }

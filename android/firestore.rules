@@ -262,7 +262,8 @@ service cloud.firestore {
         && request.resource.data.entityType == resource.data.entityType
         && request.resource.data.entityId == resource.data.entityId
         && request.resource.data.toEmailLower == resource.data.toEmailLower
-        && request.resource.data.status == 'PENDING';
+        && request.resource.data.status == 'PENDING'
+        && request.resource.data.role in ['editor', 'viewer'];
 
       allow delete: if signedIn() && resource.data.fromUid == request.auth.uid;
     }

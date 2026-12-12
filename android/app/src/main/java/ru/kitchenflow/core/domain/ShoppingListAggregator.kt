@@ -139,7 +139,7 @@ object ShoppingListAggregator {
             val sources = group.sources.toList()
             val changed = current == null ||
                 current.qty != group.qty ||
-                current.qtyMax != group.qtyMax ||
+                current.qtyMax != group.resolvedQtyMax ||
                 current.name != group.name ||
                 current.category != category ||
                 current.checked != checked ||
@@ -149,7 +149,7 @@ object ShoppingListAggregator {
                 name = group.name,
                 normalizedName = group.normalizedName,
                 qty = group.qty,
-                qtyMax = group.qtyMax,
+                qtyMax = group.resolvedQtyMax,
                 unit = group.unit,
                 category = category,
                 sources = sources,
@@ -207,13 +207,17 @@ object ShoppingListAggregator {
         val unit: Unit,
     ) {
         var qty: Double? = null
-        var qtyMax: Double? = null
         var category: Category? = null
         val sources = mutableListOf<ItemSource>()
+        private var upperSum: Double? = null
+        private var hasRange = false
+
+        val resolvedQtyMax: Double? get() = if (hasRange) upperSum else null
 
         fun addQty(value: Double?, max: Double?) {
             qty = sum(qty, value)
-            qtyMax = if (max == null) qtyMax else sum(qtyMax, max)
+            upperSum = sum(upperSum, max ?: value)
+            if (max != null) hasRange = true
         }
 
         fun addCategory(value: Category?) {

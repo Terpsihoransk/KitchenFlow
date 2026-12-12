@@ -388,6 +388,16 @@ test("чужой не может переотправить приглашени
   );
 });
 
+test("переотправка не может выдать роль владельца", async () => {
+  await reset();
+  const inviteId = `LIST_${listId}_${guest.email}`;
+  await seedInvite(inviteId, { ...inviteDoc(owner.email, "Владелец"), status: "ACCEPTED" });
+
+  await assertFails(
+    setDoc(doc(ownerDb, "invites", inviteId), inviteDoc(owner.email, "Владелец", "owner")),
+  );
+});
+
 test("владелец удаляет редактора", async () => {
   await reset();
   await joinList(guestDb, "guest", guest, "editor", "Гость");
