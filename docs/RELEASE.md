@@ -57,7 +57,7 @@ adb install -r android\app\build\outputs\apk\release\app-release.apk
 
 ## Версия
 
-Текущая версия: `0.9.2` (`versionCode = 4`). Поднимайте `versionCode` при каждом релизе; `versionName` — по смыслу изменений.
+Текущая версия: `0.9.3` (`versionCode = 5`). Поднимайте `versionCode` при каждом релизе; `versionName` — по смыслу изменений.
 
 ## Чек-лист перед раздачей
 
