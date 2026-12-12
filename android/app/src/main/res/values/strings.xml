@@ -16,7 +16,7 @@
     <string name="onboarding_setup_title">Firebase ещё не настроен</string>
     <string name="onboarding_setup_message">Добавьте google-services.json и Web Client ID, чтобы включить вход. Пока можно открыть демо-режим и посмотреть каркас.</string>
 
-    <string name="tab_list">Список</string>
+    <string name="tab_list">Покупки</string>
     <string name="tab_recipes">Рецепты</string>
     <string name="tab_plan">План</string>
     <string name="tab_base">База</string>

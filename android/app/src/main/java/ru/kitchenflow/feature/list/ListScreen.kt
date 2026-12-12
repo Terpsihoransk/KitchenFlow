@@ -23,8 +23,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ArrowDropDown
 import androidx.compose.material.icons.outlined.Check
-import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
@@ -65,8 +66,11 @@ import ru.kitchenflow.core.domain.ItemSource
 import ru.kitchenflow.core.domain.QuantityFormatter
 import ru.kitchenflow.core.domain.ShoppingItem
 import ru.kitchenflow.core.domain.ShoppingList
+import ru.kitchenflow.core.domain.ShoppingListSummary
 import ru.kitchenflow.core.domain.SourceType
 import ru.kitchenflow.core.domain.Unit as ProductUnit
+
+private const val DEFAULT_LIST_TITLE = "Покупки"
 
 @Composable
 fun ListScreen(
@@ -77,10 +81,16 @@ fun ListScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var selectedItem by remember { mutableStateOf<ShoppingItem?>(null) }
     var showAdd by remember { mutableStateOf(false) }
+    var showCreateList by remember { mutableStateOf(false) }
+    var deleteTarget by remember { mutableStateOf<ShoppingListSummary?>(null) }
+    var menuExpanded by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         viewModel.events.collect { message -> onSoon(message) }
     }
+
+    val activeList = state.activeList
+    val list = state.list
 
     Box(modifier = Modifier.fillMaxSize()) {
         Column(modifier = Modifier.fillMaxSize()) {
@@ -97,14 +107,44 @@ fun ListScreen(
                         color = palette.ink,
                     )
                     Text(
-                        text = state.list?.let {
-                            "Семья · ${DateRangeFormatter.period(it.periodStart, it.periodEnd)}"
-                        } ?: "Семья",
+                        text = listSubtitle(list, activeList),
                         style = MaterialTheme.typography.bodySmall,
                         color = palette.muted,
                     )
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (activeList?.isOwner == true) {
+                        Box {
+                            Surface(
+                                onClick = { menuExpanded = true },
+                                color = palette.surface,
+                                shape = RoundedCornerShape(12.dp),
+                                border = BorderStroke(1.dp, palette.border),
+                                modifier = Modifier.size(40.dp),
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.MoreVert,
+                                        contentDescription = "Действия со списком",
+                                        tint = palette.ink,
+                                        modifier = Modifier.size(20.dp),
+                                    )
+                                }
+                            }
+                            DropdownMenu(
+                                expanded = menuExpanded,
+                                onDismissRequest = { menuExpanded = false },
+                            ) {
+                                DropdownMenuItem(
+                                    text = { Text("Удалить список", color = palette.danger) },
+                                    onClick = {
+                                        menuExpanded = false
+                                        deleteTarget = activeList
+                                    },
+                                )
+                            }
+                        }
+                    }
                     Surface(
                         onClick = { if (!state.refreshing) viewModel.refresh() },
                         color = palette.surface,
@@ -148,8 +188,30 @@ fun ListScreen(
                 }
             }
 
-            val list = state.list
-            if (state.loading && list == null) {
+            if (state.lists.isNotEmpty() || list != null) {
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    items(state.lists, key = { it.id }) { summary ->
+                        FilterPill(
+                            label = summary.chipTitle(),
+                            selected = summary.id == state.activeListId,
+                            onClick = { viewModel.selectList(summary.id) },
+                        )
+                    }
+                    item(key = "create-list") {
+                        FilterPill(
+                            label = "+ Список",
+                            selected = false,
+                            accent = true,
+                            onClick = { showCreateList = true },
+                        )
+                    }
+                }
+            }
+
+            if (list == null) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -158,7 +220,7 @@ fun ListScreen(
                 ) {
                     CircularProgressIndicator(color = palette.accent)
                 }
-            } else if (list == null || list.items.isEmpty()) {
+            } else if (list.items.isEmpty()) {
                 KfEmptyState(
                     icon = R.drawable.ic_basket,
                     title = "Список пуст",
@@ -289,13 +351,63 @@ fun ListScreen(
 
     if (showAdd) {
         AddItemDialog(
+            lists = state.lists,
+            initialListId = state.activeListId,
             onDismiss = { showAdd = false },
-            onAdd = { name, qty, unit ->
-                viewModel.addItem(name, qty, unit)
+            onAdd = { name, qty, unit, listId ->
+                viewModel.add(name, qty, unit, listId)
                 showAdd = false
             },
         )
     }
+
+    if (showCreateList) {
+        CreateListDialog(
+            onDismiss = { showCreateList = false },
+            onCreate = { title ->
+                viewModel.createList(title)
+                showCreateList = false
+            },
+        )
+    }
+
+    deleteTarget?.let { target ->
+        AlertDialog(
+            onDismissRequest = { deleteTarget = null },
+            title = { Text("Удалить список?") },
+            text = {
+                Text("«${target.chipTitle()}» и все продукты в нём будут удалены у всех участников.")
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        viewModel.deleteList(target.id)
+                        deleteTarget = null
+                    },
+                ) {
+                    Text("Удалить", color = palette.danger)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { deleteTarget = null }) {
+                    Text("Отмена", color = palette.muted)
+                }
+            },
+        )
+    }
+}
+
+private fun listSubtitle(list: ShoppingList?, active: ShoppingListSummary?): String = when {
+    list == null -> "Загрузка…"
+    active != null -> "${active.chipTitle()} · ${DateRangeFormatter.period(list.periodStart, list.periodEnd)}"
+    else -> DateRangeFormatter.period(list.periodStart, list.periodEnd)
+}
+
+private fun ShoppingListSummary.chipTitle(): String = when {
+    title.isNotBlank() && title != DEFAULT_LIST_TITLE -> title
+    isFamily -> "Семья"
+    isOwner -> "Личный"
+    else -> "Общий список"
 }
 
 @Composable
@@ -359,12 +471,21 @@ private fun ProgressCard(list: ShoppingList, refreshing: Boolean) {
 }
 
 @Composable
-private fun FilterPill(label: String, selected: Boolean, onClick: () -> Unit) {
+private fun FilterPill(
+    label: String,
+    selected: Boolean,
+    accent: Boolean = false,
+    onClick: () -> Unit,
+) {
     val palette = LocalKfPalette.current
     Surface(
         onClick = onClick,
         color = if (selected) palette.accent else palette.surface,
-        contentColor = if (selected) Color.White else palette.muted,
+        contentColor = when {
+            selected -> Color.White
+            accent -> palette.accentPress
+            else -> palette.muted
+        },
         shape = RoundedCornerShape(9.dp),
         border = BorderStroke(1.dp, if (selected) palette.accent else palette.border),
     ) {
@@ -487,7 +608,6 @@ private fun ItemDialog(
     var name by remember(item.id) { mutableStateOf(item.name) }
     var qty by remember(item.id) { mutableStateOf(qtyInput(item.qty)) }
     var unit by remember(item.id) { mutableStateOf(item.unit) }
-    var expanded by remember { mutableStateOf(false) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -502,7 +622,10 @@ private fun ItemDialog(
                     colors = dialogFieldColors(),
                     shape = RoundedCornerShape(10.dp),
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                     OutlinedTextField(
                         value = qty,
                         onValueChange = { qty = it },
@@ -513,32 +636,8 @@ private fun ItemDialog(
                         colors = dialogFieldColors(),
                         shape = RoundedCornerShape(10.dp),
                     )
-                    Box {
-                        Surface(
-                            onClick = { expanded = true },
-                            color = palette.surface,
-                            shape = RoundedCornerShape(10.dp),
-                            border = BorderStroke(1.dp, palette.border),
-                            modifier = Modifier.padding(top = 8.dp),
-                        ) {
-                            Text(
-                                text = unit.label,
-                                style = MaterialTheme.typography.labelMedium,
-                                color = palette.ink,
-                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 9.dp),
-                            )
-                        }
-                        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-                            ProductUnit.entries.forEach { option ->
-                                DropdownMenuItem(
-                                    text = { Text(option.label) },
-                                    onClick = {
-                                        unit = option
-                                        expanded = false
-                                    },
-                                )
-                            }
-                        }
+                    Box(Modifier.weight(1f)) {
+                        UnitPicker(unit = unit, onSelect = { unit = it })
                     }
                 }
                 if (item.sources.isNotEmpty()) {
@@ -592,30 +691,139 @@ private fun qtyInput(value: Double?): String {
 }
 
 @Composable
+private fun UnitPicker(unit: ProductUnit, onSelect: (ProductUnit) -> Unit) {
+    val palette = LocalKfPalette.current
+    var expanded by remember { mutableStateOf(false) }
+
+    Box {
+        Surface(
+            onClick = { expanded = true },
+            color = palette.surface,
+            shape = RoundedCornerShape(10.dp),
+            border = BorderStroke(1.dp, palette.border),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = unit.label,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = palette.ink,
+                    modifier = Modifier.weight(1f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Icon(
+                    imageVector = Icons.Outlined.ArrowDropDown,
+                    contentDescription = "Выбрать единицу",
+                    tint = palette.ink,
+                    modifier = Modifier.size(24.dp),
+                )
+            }
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            ProductUnit.entries.forEach { option ->
+                DropdownMenuItem(
+                    text = { Text(option.label) },
+                    onClick = {
+                        onSelect(option)
+                        expanded = false
+                    },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ListPicker(
+    lists: List<ShoppingListSummary>,
+    selected: ShoppingListSummary?,
+    onSelect: (String) -> Unit,
+) {
+    val palette = LocalKfPalette.current
+    var expanded by remember { mutableStateOf(false) }
+
+    Box {
+        Surface(
+            onClick = { expanded = true },
+            color = palette.surface,
+            shape = RoundedCornerShape(10.dp),
+            border = BorderStroke(1.dp, palette.border),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_basket),
+                    contentDescription = null,
+                    tint = palette.accent,
+                    modifier = Modifier.size(18.dp),
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = selected?.chipTitle() ?: "Текущий список",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = palette.ink,
+                    modifier = Modifier.weight(1f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Icon(
+                    imageVector = Icons.Outlined.ArrowDropDown,
+                    contentDescription = "Выбрать список",
+                    tint = palette.ink,
+                    modifier = Modifier.size(24.dp),
+                )
+            }
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            lists.forEach { summary ->
+                DropdownMenuItem(
+                    text = { Text(summary.chipTitle()) },
+                    onClick = {
+                        onSelect(summary.id)
+                        expanded = false
+                    },
+                )
+            }
+        }
+    }
+}
+
+@Composable
 private fun AddItemDialog(
+    lists: List<ShoppingListSummary>,
+    initialListId: String?,
     onDismiss: () -> Unit,
-    onAdd: (String, Double?, ProductUnit) -> Unit,
+    onAdd: (String, Double?, ProductUnit, String?) -> Unit,
 ) {
     val palette = LocalKfPalette.current
     var name by remember { mutableStateOf("") }
     var qty by remember { mutableStateOf("") }
     var unit by remember { mutableStateOf(ProductUnit.PIECE) }
-    var expanded by remember { mutableStateOf(false) }
+    var targetListId by remember { mutableStateOf(initialListId ?: lists.firstOrNull()?.id) }
+    val targetList = lists.firstOrNull { it.id == targetListId }
 
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Новый продукт") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(
-                    value = name,
-                    onValueChange = { name = it },
-                    label = { Text("Название") },
-                    singleLine = true,
-                    colors = dialogFieldColors(),
-                    shape = RoundedCornerShape(10.dp),
-                )
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = name,
+                        onValueChange = { name = it },
+                        label = { Text("Название") },
+                        singleLine = true,
+                        modifier = Modifier.weight(1.5f),
+                        colors = dialogFieldColors(),
+                        shape = RoundedCornerShape(10.dp),
+                    )
                     OutlinedTextField(
                         value = qty,
                         onValueChange = { qty = it },
@@ -626,42 +834,82 @@ private fun AddItemDialog(
                         colors = dialogFieldColors(),
                         shape = RoundedCornerShape(10.dp),
                     )
-                    Box {
-                        Surface(
-                            onClick = { expanded = true },
-                            color = palette.surface,
-                            shape = RoundedCornerShape(10.dp),
-                            border = BorderStroke(1.dp, palette.border),
-                            modifier = Modifier.padding(top = 8.dp),
-                        ) {
-                            Text(
-                                text = unit.label,
-                                style = MaterialTheme.typography.labelMedium,
-                                color = palette.ink,
-                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 9.dp),
-                            )
-                        }
-                        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-                            ProductUnit.entries.forEach { item ->
-                                DropdownMenuItem(
-                                    text = { Text(item.label) },
-                                    onClick = {
-                                        unit = item
-                                        expanded = false
-                                    },
-                                )
-                            }
-                        }
+                }
+                UnitPicker(unit = unit, onSelect = { unit = it })
+                if (lists.isNotEmpty()) {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(
+                            text = "Куда добавить",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = palette.muted,
+                        )
+                        ListPicker(
+                            lists = lists,
+                            selected = targetList,
+                            onSelect = { targetListId = it },
+                        )
                     }
                 }
             }
         },
         confirmButton = {
             TextButton(
-                onClick = { onAdd(name, qty.replace(',', '.').toDoubleOrNull(), unit) },
+                onClick = {
+                    onAdd(
+                        name,
+                        qty.replace(',', '.').toDoubleOrNull(),
+                        unit,
+                        targetListId,
+                    )
+                },
                 enabled = name.isNotBlank(),
             ) {
                 Text("Добавить", color = palette.accent)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Отмена", color = palette.muted)
+            }
+        },
+    )
+}
+
+@Composable
+private fun CreateListDialog(
+    onDismiss: () -> Unit,
+    onCreate: (String) -> Unit,
+) {
+    val palette = LocalKfPalette.current
+    var title by remember { mutableStateOf("") }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Новый список") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    value = title,
+                    onValueChange = { title = it },
+                    label = { Text("Название") },
+                    placeholder = { Text("Например, «Дача»") },
+                    singleLine = true,
+                    colors = dialogFieldColors(),
+                    shape = RoundedCornerShape(10.dp),
+                )
+                Text(
+                    text = "Список появится у вас и станет активным.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = palette.muted,
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { onCreate(title) },
+                enabled = title.isNotBlank(),
+            ) {
+                Text("Создать", color = palette.accent)
             }
         },
         dismissButton = {
