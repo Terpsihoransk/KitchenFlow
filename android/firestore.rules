@@ -111,7 +111,7 @@ service cloud.firestore {
     }
 
     match /lists/{listId} {
-      allow read: if resource == null || isMember(resource.data);
+      allow read: if resource == null || isMember(resource.data) || hasPendingInvite('LIST', listId);
       allow create: if signedIn()
         && request.resource.data.ownerUid == request.auth.uid
         && request.resource.data.memberUids == [request.auth.uid];
@@ -130,7 +130,7 @@ service cloud.firestore {
     }
 
     match /baseBaskets/{basketId} {
-      allow read: if resource == null || isMember(resource.data);
+      allow read: if resource == null || isMember(resource.data) || hasPendingInvite('BASE', basketId);
       allow create: if signedIn()
         && request.resource.data.ownerUid == request.auth.uid
         && request.resource.data.memberUids == [request.auth.uid];
@@ -149,7 +149,7 @@ service cloud.firestore {
     }
 
     match /plans/{planId} {
-      allow read: if resource == null || isMember(resource.data);
+      allow read: if resource == null || isMember(resource.data) || hasPendingInvite('PLAN', planId);
       allow create: if signedIn()
         && request.resource.data.ownerUid == request.auth.uid
         && request.resource.data.memberUids == [request.auth.uid];
