@@ -4,10 +4,14 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -23,8 +27,12 @@ class FamilyViewModel @Inject constructor(
     private val sharingRepository: SharingRepository,
 ) : ViewModel() {
 
-    val members: StateFlow<List<Member>> = sharingRepository
-        .observeMembers(ShareEntityType.LIST)
+    private val _selectedEntity = MutableStateFlow(ShareEntityType.LIST)
+    val selectedEntity: StateFlow<ShareEntityType> = _selectedEntity.asStateFlow()
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val members: StateFlow<List<Member>> = selectedEntity
+        .flatMapLatest { sharingRepository.observeMembers(it) }
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5_000),
@@ -42,6 +50,12 @@ class FamilyViewModel @Inject constructor(
     private val _events = Channel<String>(Channel.BUFFERED)
     val events: Flow<String> = _events.receiveAsFlow()
 
+    fun selectEntity(type: ShareEntityType) {
+        if (type == ShareEntityType.LIST || type == ShareEntityType.BASE) {
+            _selectedEntity.value = type
+        }
+    }
+
     fun invite(email: String, role: ShareRole) {
         val normalized = email.trim().lowercase()
         if (!normalized.looksLikeEmail()) {
@@ -49,7 +63,7 @@ class FamilyViewModel @Inject constructor(
             return
         }
         viewModelScope.launch {
-            sharingRepository.invite(ShareEntityType.LIST, normalized, role).fold(
+            sharingRepository.invite(selectedEntity.value, normalized, role).fold(
                 onSuccess = { _events.send("Приглашение отправлено") },
                 onFailure = { error ->
                     _events.send(error.message ?: "Не удалось отправить приглашение")
@@ -61,7 +75,7 @@ class FamilyViewModel @Inject constructor(
     fun acceptInvite(inviteId: String) {
         viewModelScope.launch {
             sharingRepository.acceptInvite(inviteId)
-                .onSuccess { _events.send("Вы присоединились к общему списку") }
+                .onSuccess { _events.send("Приглашение принято") }
                 .onFailure { error ->
                     _events.send(error.message ?: "Не удалось принять приглашение")
                 }

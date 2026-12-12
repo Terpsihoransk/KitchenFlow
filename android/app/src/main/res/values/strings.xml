@@ -34,7 +34,8 @@
     <string name="family_demo">Демо-режим</string>
     <string name="family_signed_in">Вы вошли как</string>
     <string name="family_sign_out">Выйти</string>
-    <string name="family_placeholder">Здесь появятся участники, роли и приглашения по email.</string>
+    <string name="family_placeholder_list">Здесь появятся участники общего списка, роли и приглашения по email.</string>
+    <string name="family_placeholder_base">Здесь появятся участники общей базы, роли и приглашения по email.</string>
     <string name="recipes_placeholder">Скоро здесь будут ваши рецепты: ингредиенты, шаги и заметки.</string>
     <string name="plan_placeholder">Скоро здесь будет неделя: завтрак, обед и ужин из выбранных рецептов.</string>
     <string name="base_placeholder">Скоро здесь будут постоянные покупки: хлеб, молоко, бумага и фрукты.</string>

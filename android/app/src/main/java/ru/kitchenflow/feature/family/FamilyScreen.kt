@@ -68,6 +68,7 @@ fun FamilyScreen(
     viewModel: FamilyViewModel = hiltViewModel(),
 ) {
     val palette = LocalKfPalette.current
+    val selectedEntity by viewModel.selectedEntity.collectAsStateWithLifecycle()
     val members by viewModel.members.collectAsStateWithLifecycle()
     val pendingInvites by viewModel.pendingInvites.collectAsStateWithLifecycle()
     var showInvite by remember { mutableStateOf(false) }
@@ -96,6 +97,20 @@ fun FamilyScreen(
         Spacer(Modifier.height(14.dp))
         AccountCard(account = account, isDemo = isDemo)
 
+        Spacer(Modifier.height(10.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            ShareEntityChip(
+                type = ShareEntityType.LIST,
+                selected = selectedEntity == ShareEntityType.LIST,
+                onClick = { viewModel.selectEntity(ShareEntityType.LIST) },
+            )
+            ShareEntityChip(
+                type = ShareEntityType.BASE,
+                selected = selectedEntity == ShareEntityType.BASE,
+                onClick = { viewModel.selectEntity(ShareEntityType.BASE) },
+            )
+        }
+
         Spacer(Modifier.height(18.dp))
         if (pendingInvites.isNotEmpty()) {
             Text(
@@ -119,7 +134,7 @@ fun FamilyScreen(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = "УЧАСТНИКИ",
+                text = "УЧАСТНИКИ · ${entityTypeShortTitle(selectedEntity).uppercase()}",
                 style = MaterialTheme.typography.labelSmall,
                 color = palette.muted,
                 modifier = Modifier.weight(1f),
@@ -150,7 +165,13 @@ fun FamilyScreen(
                 KfIconTile(icon = R.drawable.ic_users, size = 38)
                 Spacer(Modifier.width(10.dp))
                 Text(
-                    text = stringResource(R.string.family_placeholder),
+                    text = stringResource(
+                        if (selectedEntity == ShareEntityType.BASE) {
+                            R.string.family_placeholder_base
+                        } else {
+                            R.string.family_placeholder_list
+                        },
+                    ),
                     style = MaterialTheme.typography.bodyMedium,
                     color = palette.muted,
                 )
@@ -178,6 +199,7 @@ fun FamilyScreen(
 
     if (showInvite) {
         InviteDialog(
+            entityType = selectedEntity,
             onDismiss = { showInvite = false },
             onInvite = { email, role ->
                 viewModel.invite(email, role)
@@ -385,6 +407,12 @@ private fun entityTypeTitle(entityType: ShareEntityType): String = when (entityT
     ShareEntityType.PLAN -> "План"
 }
 
+private fun entityTypeShortTitle(entityType: ShareEntityType): String = when (entityType) {
+    ShareEntityType.LIST -> "Список"
+    ShareEntityType.BASE -> "База"
+    ShareEntityType.PLAN -> "План"
+}
+
 @Composable
 private fun Avatar(initial: String, size: Int) {
     val palette = LocalKfPalette.current
@@ -406,6 +434,7 @@ private fun Avatar(initial: String, size: Int) {
 
 @Composable
 private fun InviteDialog(
+    entityType: ShareEntityType,
     onDismiss: () -> Unit,
     onInvite: (String, ShareRole) -> Unit,
 ) {
@@ -415,7 +444,15 @@ private fun InviteDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Пригласить в список") },
+        title = {
+            Text(
+                if (entityType == ShareEntityType.BASE) {
+                    "Пригласить в базу"
+                } else {
+                    "Пригласить в список"
+                },
+            )
+        },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedTextField(
@@ -468,6 +505,24 @@ private fun InviteDialog(
             }
         },
     )
+}
+
+@Composable
+private fun ShareEntityChip(type: ShareEntityType, selected: Boolean, onClick: () -> Unit) {
+    val palette = LocalKfPalette.current
+    Surface(
+        onClick = onClick,
+        color = if (selected) palette.accent else palette.surface,
+        contentColor = if (selected) Color.White else palette.ink,
+        shape = RoundedCornerShape(9.dp),
+        border = BorderStroke(1.dp, if (selected) palette.accent else palette.border),
+    ) {
+        Text(
+            text = entityTypeShortTitle(type),
+            style = MaterialTheme.typography.labelMedium,
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+        )
+    }
 }
 
 @Composable
