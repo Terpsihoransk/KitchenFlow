@@ -14,8 +14,10 @@ import ru.kitchenflow.core.domain.Recipe
 import ru.kitchenflow.core.domain.ShoppingItem
 import ru.kitchenflow.core.domain.ShoppingList
 import ru.kitchenflow.core.domain.ShoppingListMerger
+import ru.kitchenflow.core.domain.ShoppingListPreview
 import ru.kitchenflow.core.domain.SourceType
 import ru.kitchenflow.core.domain.Unit
+import ru.kitchenflow.core.domain.toShoppingItem
 
 @Singleton
 class DemoShoppingListRepository @Inject constructor() : ShoppingListRepository {
@@ -81,6 +83,25 @@ class DemoShoppingListRepository @Inject constructor() : ShoppingListRepository 
             base.copy(items = merged.items)
         }
         return Result.success(added)
+    }
+
+    override suspend fun applyPreview(preview: ShoppingListPreview): Result<kotlin.Unit> {
+        val current = state.value ?: emptyShoppingList()
+        val updates = preview.toUpdate
+            .mapNotNull { item -> item.existingId?.let { id -> id to item } }
+            .toMap()
+        val removals = preview.toRemove.map { it.id }.toSet()
+        val updated = current.items
+            .filterNot { it.id in removals }
+            .map { item ->
+                val target = updates[item.id] ?: return@map item
+                target.toShoppingItem(item.id)
+            } + preview.toAdd.map { it.toShoppingItem(UUID.randomUUID().toString()) }
+
+        state.value = current.copy(
+            items = updated.sortedWith(compareBy({ it.category.order }, { it.name })),
+        )
+        return Result.success(kotlin.Unit)
     }
 
     private fun emptyShoppingList(periodSource: ShoppingList? = null) = ShoppingList(

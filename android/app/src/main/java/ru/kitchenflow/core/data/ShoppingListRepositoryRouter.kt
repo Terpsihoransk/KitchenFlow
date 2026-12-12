@@ -15,6 +15,7 @@ import ru.kitchenflow.core.data.firestore.FirestoreShoppingListRepository
 import ru.kitchenflow.core.domain.Category
 import ru.kitchenflow.core.domain.Recipe
 import ru.kitchenflow.core.domain.ShoppingList
+import ru.kitchenflow.core.domain.ShoppingListPreview
 import ru.kitchenflow.core.domain.Unit
 
 @Singleton
@@ -61,5 +62,12 @@ class ShoppingListRepositoryRouter @Inject constructor(
             firestore.addRecipe(recipe, servings)
         } else {
             demo.addRecipe(recipe, servings)
+        }
+
+    override suspend fun applyPreview(preview: ShoppingListPreview): Result<kotlin.Unit> =
+        if (useFirestore.first()) {
+            firestore.applyPreview(preview)
+        } else {
+            demo.applyPreview(preview)
         }
 }
