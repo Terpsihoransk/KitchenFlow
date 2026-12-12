@@ -3,6 +3,7 @@ package ru.kitchenflow.feature.plan
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import java.time.LocalDate
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -19,10 +20,12 @@ import ru.kitchenflow.core.data.PlanRepository
 import ru.kitchenflow.core.data.RecipeRepository
 import ru.kitchenflow.core.data.ShoppingListRepository
 import ru.kitchenflow.core.domain.BaseItem
+import ru.kitchenflow.core.domain.DateRangeFormatter
 import ru.kitchenflow.core.domain.MealSlot
 import ru.kitchenflow.core.domain.Plan
 import ru.kitchenflow.core.domain.PlanDay
 import ru.kitchenflow.core.domain.PlanEntry
+import ru.kitchenflow.core.domain.PlanWeek
 import ru.kitchenflow.core.domain.QuantityFormatter
 import ru.kitchenflow.core.domain.Recipe
 import ru.kitchenflow.core.domain.ShoppingItem
@@ -30,18 +33,25 @@ import ru.kitchenflow.core.domain.ShoppingListAggregator
 import ru.kitchenflow.core.domain.ShoppingListPreview
 
 data class PlanUiState(
+    val loading: Boolean = true,
     val plan: Plan? = null,
+    val weekStart: String = "",
+    val weekPeriod: String = "",
+    val isCurrentWeek: Boolean = true,
     val days: List<PlanDay> = emptyList(),
     val selectedDate: String = "",
     val entries: List<PlanEntry> = emptyList(),
+    val weekEntries: List<PlanEntry> = emptyList(),
     val recipes: List<Recipe> = emptyList(),
-    val loading: Boolean = true,
     val preview: ShoppingListPreview? = null,
     val includeBase: Boolean = true,
     val keepChecked: Boolean = true,
     val previewLoading: Boolean = false,
     val applying: Boolean = false,
-)
+) {
+    val weekMealCount: Int get() = weekEntries.size
+    val weekRecipeCount: Int get() = weekEntries.map { it.recipeId }.distinct().size
+}
 
 sealed interface PlanEvent {
     data class Message(val text: String) : PlanEvent
@@ -56,6 +66,7 @@ class PlanViewModel @Inject constructor(
     private val baseBasketRepository: BaseBasketRepository,
 ) : ViewModel() {
 
+    private val weekStart = MutableStateFlow(PlanWeek.startOf(LocalDate.now()))
     private val selectedDate = MutableStateFlow<String?>(null)
     private val preview = MutableStateFlow<ShoppingListPreview?>(null)
     private val includeBase = MutableStateFlow(true)
@@ -100,20 +111,28 @@ class PlanViewModel @Inject constructor(
 
     val uiState: StateFlow<PlanUiState> = combine(
         planRepository.plan,
+        weekStart,
         selectedDate,
         recipeRepository.recipes,
         previewState,
-    ) { plan, requestedDate, recipes, state ->
-        val days = plan?.days().orEmpty()
-        val activeDate = requestedDate?.takeIf { date -> days.any { it.date == date } }
-            ?: days.firstOrNull { it.isToday }?.date
-            ?: days.firstOrNull()?.date
-            ?: ""
+    ) { plan, start, requestedDate, recipes, state ->
+        val today = LocalDate.now()
+        val weekDays = PlanWeek.days(start, today)
+        val weekStartDate = weekDays.first().date
+        val weekEndDate = PlanWeek.endOf(start).toString()
+        val activeDate = requestedDate?.takeIf { date -> weekDays.any { it.date == date } }
+            ?: weekDays.firstOrNull { it.isToday }?.date
+            ?: weekStartDate
+        val entries = plan?.entries.orEmpty()
         PlanUiState(
             plan = plan,
-            days = days,
+            weekStart = weekStartDate,
+            weekPeriod = DateRangeFormatter.period(weekStartDate, weekEndDate),
+            isCurrentWeek = start == PlanWeek.startOf(today),
+            days = weekDays,
             selectedDate = activeDate,
-            entries = plan?.entriesFor(activeDate).orEmpty(),
+            entries = PlanWeek.dayEntries(entries, activeDate),
+            weekEntries = PlanWeek.entries(entries, start),
             recipes = recipes.sortedBy { it.title },
             loading = false,
             preview = state.preview,
@@ -130,6 +149,22 @@ class PlanViewModel @Inject constructor(
 
     fun selectDate(date: String) {
         selectedDate.value = date
+    }
+
+    fun previousWeek() = moveToWeek(PlanWeek.shift(weekStart.value, -1))
+
+    fun nextWeek() = moveToWeek(PlanWeek.shift(weekStart.value, 1))
+
+    fun selectWeek(date: String) {
+        val start = PlanWeek.startOf(date) ?: return
+        moveToWeek(start)
+    }
+
+    fun goToCurrentWeek() = moveToWeek(PlanWeek.startOf(LocalDate.now()))
+
+    private fun moveToWeek(start: LocalDate) {
+        weekStart.value = start
+        selectedDate.value = null
     }
 
     fun addRecipe(date: String, slot: MealSlot, recipe: Recipe, servings: Int) {
@@ -165,7 +200,12 @@ class PlanViewModel @Inject constructor(
                 val recipes = recipeRepository.recipes.first().associateBy { it.id }
                 val baseItems = baseBasketRepository.items.first()
                 val existing = shoppingListRepository.list.first()?.items.orEmpty()
-                previewInput = PreviewInput(plan.entries, recipes, baseItems, existing)
+                previewInput = PreviewInput(
+                    entries = PlanWeek.entries(plan.entries, weekStart.value),
+                    recipes = recipes,
+                    baseItems = baseItems,
+                    existing = existing,
+                )
                 computePreview()
             }.onFailure { error ->
                 _events.emit(PlanEvent.Message(error.message ?: "Не удалось собрать список"))

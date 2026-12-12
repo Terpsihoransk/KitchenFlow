@@ -1,9 +1,6 @@
 package ru.kitchenflow.core.domain
 
-import java.time.DayOfWeek
 import java.time.LocalDate
-import java.time.format.TextStyle
-import java.util.Locale
 
 enum class MealSlot(val title: String, val order: Int) {
     BREAKFAST("Завтрак", 0),
@@ -46,17 +43,13 @@ data class Plan(
             .map { date ->
                 PlanDay(
                     date = date.toString(),
-                    label = date.dayOfWeek.label(),
+                    label = date.dayOfWeek.shortLabel(),
                     dayOfMonth = date.dayOfMonth,
                     isToday = date == today,
                 )
             }
             .toList()
     }
-
-    private fun DayOfWeek.label(): String = getDisplayName(TextStyle.SHORT, Locale.forLanguageTag("ru"))
-        .replace(".", "")
-        .replaceFirstChar { it.uppercase() }
 }
 
 data class PlanDay(
