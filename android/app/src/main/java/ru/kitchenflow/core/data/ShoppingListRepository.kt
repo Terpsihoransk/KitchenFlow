@@ -12,6 +12,7 @@ interface ShoppingListRepository {
 
     suspend fun toggle(itemId: String): Result<kotlin.Unit>
     suspend fun addItem(name: String, qty: Double?, unit: Unit, category: Category): Result<kotlin.Unit>
+    suspend fun updateItem(id: String, name: String, qty: Double?, unit: Unit): Result<kotlin.Unit>
     suspend fun deleteItem(itemId: String): Result<kotlin.Unit>
     suspend fun addRecipe(recipe: Recipe, servings: Int): Result<Int>
     suspend fun applyPreview(preview: ShoppingListPreview): Result<kotlin.Unit>

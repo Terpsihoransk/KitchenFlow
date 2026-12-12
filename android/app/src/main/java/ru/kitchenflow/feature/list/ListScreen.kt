@@ -276,6 +276,10 @@ fun ListScreen(
         ItemDialog(
             item = item,
             onDismiss = { selectedItem = null },
+            onSave = { name, qty, unit ->
+                viewModel.update(item.id, name, qty, unit)
+                selectedItem = null
+            },
             onDelete = {
                 viewModel.delete(item.id)
                 selectedItem = null
@@ -476,25 +480,75 @@ private fun sourceColors(source: ItemSource): Pair<Color, Color> {
 private fun ItemDialog(
     item: ShoppingItem,
     onDismiss: () -> Unit,
+    onSave: (String, Double?, ProductUnit) -> Unit,
     onDelete: () -> Unit,
 ) {
     val palette = LocalKfPalette.current
+    var name by remember(item.id) { mutableStateOf(item.name) }
+    var qty by remember(item.id) { mutableStateOf(qtyInput(item.qty)) }
+    var unit by remember(item.id) { mutableStateOf(item.unit) }
+    var expanded by remember { mutableStateOf(false) }
+
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(item.name) },
+        title = { Text("Пункт списка") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(
-                    text = QuantityFormatter.format(item.qty, item.qtyMax, item.unit),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = palette.muted,
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it },
+                    label = { Text("Название") },
+                    singleLine = true,
+                    colors = dialogFieldColors(),
+                    shape = RoundedCornerShape(10.dp),
                 )
-                item.sources.forEach { source ->
-                    Text(
-                        text = "Источник: ${source.title}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = palette.ink,
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = qty,
+                        onValueChange = { qty = it },
+                        label = { Text("Кол-во") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        modifier = Modifier.weight(1f),
+                        colors = dialogFieldColors(),
+                        shape = RoundedCornerShape(10.dp),
                     )
+                    Box {
+                        Surface(
+                            onClick = { expanded = true },
+                            color = palette.surface,
+                            shape = RoundedCornerShape(10.dp),
+                            border = BorderStroke(1.dp, palette.border),
+                            modifier = Modifier.padding(top = 8.dp),
+                        ) {
+                            Text(
+                                text = unit.label,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = palette.ink,
+                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 9.dp),
+                            )
+                        }
+                        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                            ProductUnit.entries.forEach { option ->
+                                DropdownMenuItem(
+                                    text = { Text(option.label) },
+                                    onClick = {
+                                        unit = option
+                                        expanded = false
+                                    },
+                                )
+                            }
+                        }
+                    }
+                }
+                if (item.sources.isNotEmpty()) {
+                    item.sources.forEach { source ->
+                        Text(
+                            text = "Источник: ${source.title}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = palette.ink,
+                        )
+                    }
                 }
                 if (item.checked && item.checkedBy != null) {
                     Text(
@@ -506,16 +560,35 @@ private fun ItemDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onDelete) {
-                Text("Удалить из списка", color = palette.danger)
+            Row {
+                TextButton(onClick = onDelete) {
+                    Text("Удалить", color = palette.danger)
+                }
+                TextButton(
+                    onClick = {
+                        onSave(name, qty.replace(',', '.').toDoubleOrNull(), unit)
+                    },
+                    enabled = name.isNotBlank(),
+                ) {
+                    Text("Сохранить", color = palette.accent)
+                }
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Закрыть", color = palette.muted)
+                Text("Отмена", color = palette.muted)
             }
         },
     )
+}
+
+private fun qtyInput(value: Double?): String {
+    if (value == null) return ""
+    return if (value % 1.0 == 0.0) {
+        value.toInt().toString()
+    } else {
+        value.toString().replace('.', ',')
+    }
 }
 
 @Composable
