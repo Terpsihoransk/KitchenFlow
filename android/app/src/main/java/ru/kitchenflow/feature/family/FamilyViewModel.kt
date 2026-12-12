@@ -51,7 +51,11 @@ class FamilyViewModel @Inject constructor(
     val events: Flow<String> = _events.receiveAsFlow()
 
     fun selectEntity(type: ShareEntityType) {
-        if (type == ShareEntityType.LIST || type == ShareEntityType.BASE) {
+        if (
+            type == ShareEntityType.LIST ||
+            type == ShareEntityType.BASE ||
+            type == ShareEntityType.PLAN
+        ) {
             _selectedEntity.value = type
         }
     }

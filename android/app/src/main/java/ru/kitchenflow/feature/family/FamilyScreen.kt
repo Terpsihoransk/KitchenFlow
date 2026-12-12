@@ -109,6 +109,11 @@ fun FamilyScreen(
                 selected = selectedEntity == ShareEntityType.BASE,
                 onClick = { viewModel.selectEntity(ShareEntityType.BASE) },
             )
+            ShareEntityChip(
+                type = ShareEntityType.PLAN,
+                selected = selectedEntity == ShareEntityType.PLAN,
+                onClick = { viewModel.selectEntity(ShareEntityType.PLAN) },
+            )
         }
 
         Spacer(Modifier.height(18.dp))
@@ -166,10 +171,10 @@ fun FamilyScreen(
                 Spacer(Modifier.width(10.dp))
                 Text(
                     text = stringResource(
-                        if (selectedEntity == ShareEntityType.BASE) {
-                            R.string.family_placeholder_base
-                        } else {
-                            R.string.family_placeholder_list
+                        when (selectedEntity) {
+                            ShareEntityType.BASE -> R.string.family_placeholder_base
+                            ShareEntityType.PLAN -> R.string.family_placeholder_plan
+                            ShareEntityType.LIST -> R.string.family_placeholder_list
                         },
                     ),
                     style = MaterialTheme.typography.bodyMedium,
@@ -446,10 +451,10 @@ private fun InviteDialog(
         onDismissRequest = onDismiss,
         title = {
             Text(
-                if (entityType == ShareEntityType.BASE) {
-                    "Пригласить в базу"
-                } else {
-                    "Пригласить в список"
+                when (entityType) {
+                    ShareEntityType.BASE -> "Пригласить в базу"
+                    ShareEntityType.PLAN -> "Пригласить в план"
+                    ShareEntityType.LIST -> "Пригласить в список"
                 },
             )
         },
