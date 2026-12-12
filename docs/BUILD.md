@@ -36,7 +36,7 @@ cd C:\Users\arsen\KitchenFlow\android
 .\gradlew.bat :app:assembleDebug
 ```
 
-APK: `app/build/outputs/apk/debug/app-debug.apk`.
+APK: `app/build/outputs/apk/debug/app-debug.apk`. Релизная подпись, отпечаток ключа и установка: [`RELEASE.md`](RELEASE.md).
 
 ## 5. Эмуляторы Firebase
 
