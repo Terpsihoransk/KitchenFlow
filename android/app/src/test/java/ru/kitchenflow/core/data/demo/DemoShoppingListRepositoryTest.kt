@@ -22,6 +22,17 @@ class DemoShoppingListRepositoryTest {
     }
 
     @Test
+    fun `refresh keeps the current list`() = runBlocking {
+        val repository = DemoShoppingListRepository()
+        val before = repository.list.first()
+
+        assertTrue(repository.refresh().isSuccess)
+        val after = repository.list.first()
+
+        assertEquals(before, after)
+    }
+
+    @Test
     fun `adding a recipe creates items with a recipe source`() = runBlocking {
         val repository = DemoShoppingListRepository()
         val recipe = DemoRecipes.all.first { it.id == "demo-pasta" }

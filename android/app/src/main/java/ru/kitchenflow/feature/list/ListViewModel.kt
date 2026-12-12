@@ -29,6 +29,7 @@ data class ListUiState(
     val list: ShoppingList? = null,
     val filter: ListFilter = ListFilter.ALL,
     val loading: Boolean = true,
+    val refreshing: Boolean = false,
 )
 
 @HiltViewModel
@@ -39,14 +40,22 @@ class ListViewModel @Inject constructor(
     private val filter = MutableStateFlow(ListFilter.ALL)
     val selectedFilter: StateFlow<ListFilter> = filter.asStateFlow()
 
+    private val refreshing = MutableStateFlow(false)
+
     private val _events = MutableSharedFlow<String>(extraBufferCapacity = 1)
     val events: SharedFlow<String> = _events.asSharedFlow()
 
     val uiState: StateFlow<ListUiState> = combine(
         repository.list,
         filter,
-    ) { list, activeFilter ->
-        ListUiState(list = list, filter = activeFilter, loading = false)
+        refreshing,
+    ) { list, activeFilter, isRefreshing ->
+        ListUiState(
+            list = list,
+            filter = activeFilter,
+            loading = false,
+            refreshing = isRefreshing,
+        )
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
@@ -55,6 +64,16 @@ class ListViewModel @Inject constructor(
 
     fun setFilter(value: ListFilter) {
         filter.value = value
+    }
+
+    fun refresh() {
+        if (refreshing.value) return
+        viewModelScope.launch {
+            refreshing.value = true
+            repository.refresh()
+                .onFailure { _events.emit("Не удалось синхронизировать список") }
+            refreshing.value = false
+        }
     }
 
     fun toggle(itemId: String) {
