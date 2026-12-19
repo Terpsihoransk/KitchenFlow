@@ -42,6 +42,33 @@ data class SentInvite(
     val createdAt: Instant?,
 )
 
+/**
+ * Схлопывает участников с одинаковым uid в одну запись, сохраняя имя, email и старшую роль.
+ * Нужна и при чтении документа, и на экране: повтор uid не должен давать дубли ключей в LazyColumn.
+ */
+fun List<Member>.deduplicateByUid(): List<Member> {
+    if (size <= 1) return this
+    val merged = LinkedHashMap<String, Member>(size)
+    forEach { member ->
+        merged[member.uid] = merged[member.uid]?.mergedWith(member) ?: member
+    }
+    return merged.values.toList()
+}
+
+private fun Member.mergedWith(other: Member): Member = copy(
+    email = email?.takeIf { it.isNotBlank() } ?: other.email?.takeIf { it.isNotBlank() },
+    displayName = displayName?.takeIf { it.isNotBlank() }
+        ?: other.displayName?.takeIf { it.isNotBlank() },
+    role = if (role.privilege() >= other.role.privilege()) role else other.role,
+    isCurrentUser = isCurrentUser || other.isCurrentUser,
+)
+
+private fun ShareRole.privilege(): Int = when (this) {
+    ShareRole.OWNER -> 2
+    ShareRole.EDITOR -> 1
+    ShareRole.VIEWER -> 0
+}
+
 private val EMAIL_PATTERN = Regex("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$")
 
 fun String.looksLikeEmail(): Boolean = EMAIL_PATTERN.matches(trim().lowercase())

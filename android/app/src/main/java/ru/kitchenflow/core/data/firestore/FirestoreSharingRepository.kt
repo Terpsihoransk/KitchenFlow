@@ -441,50 +441,8 @@ class FirestoreSharingRepository @Inject constructor(
         .firstOrNull()
         ?.id
 
-    private fun mapMembers(data: Map<String, Any?>?, currentUid: String): List<Member> {
-        if (data == null) return emptyList()
-        val ownerUid = data["ownerUid"] as? String
-        val memberUids = (data["memberUids"] as? List<*>)
-            ?.filterIsInstance<String>()
-            .orEmpty()
-        val roles = (data["roles"] as? Map<*, *>)
-            ?.entries
-            ?.associate { it.key.toString() to it.value.toString() }
-            .orEmpty()
-        val profiles = (data["memberProfiles"] as? Map<*, *>)
-            ?.entries
-            ?.associate { entry ->
-                entry.key.toString() to (entry.value as? Map<*, *>)
-                    ?.entries
-                    ?.associate { it.key.toString() to it.value }
-                    .orEmpty()
-            }
-            .orEmpty()
-
-        return memberUids.map { uid ->
-            val profile = profiles[uid].orEmpty()
-            val role = roles[uid]
-                ?.let { runCatching { ShareRole.valueOf(it.uppercase()) }.getOrNull() }
-                ?: if (uid == ownerUid) ShareRole.OWNER else ShareRole.VIEWER
-            Member(
-                uid = uid,
-                email = profile["email"] as? String
-                    ?: if (uid == currentUid) currentEmail() else null,
-                displayName = if (uid == currentUid) {
-                    "Вы"
-                } else {
-                    profile["displayName"] as? String
-                },
-                role = role,
-                isCurrentUser = uid == currentUid,
-            )
-        }.sortedWith(
-            compareBy(
-                { it.role != ShareRole.OWNER },
-                { it.displayName ?: it.email ?: it.uid },
-            ),
-        )
-    }
+    private fun mapMembers(data: Map<String, Any?>?, currentUid: String): List<Member> =
+        mapMemberList(data, currentUid, currentEmail())
 
     private fun collection(entityType: ShareEntityType): String = when (entityType) {
         ShareEntityType.LIST -> "lists"
