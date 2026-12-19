@@ -46,6 +46,7 @@ Android-приложение для планирования покупок на
 | [`docs/DESIGN.md`](docs/DESIGN.md) | Финальная дизайн-система v1.0: палитра, типографика, компоненты, группы блюд |
 | [`docs/DESIGN-BRIEF.md`](docs/DESIGN-BRIEF.md) | ТЗ на три варианта: экраны, данные, направления, приёмка |
 | [`docs/brand/README.md`](docs/brand/README.md) | Логотип, палитра, правила использования и social preview |
+| [`CHANGELOG.md`](CHANGELOG.md) | История версий и изменений |
 | [`docs/mockup.html`](docs/mockup.html) | Интерактивный мокап из 9 экранов |
 | [`docs/mockup-cover.png`](docs/mockup-cover.png) | Превью мокапа |
 | [`docs/mockup-full.png`](docs/mockup-full.png) | Все 9 экранов одной картинкой |
@@ -59,7 +60,7 @@ Android-приложение для планирования покупок на
 
 Ориентир: P0 (MVP для семьи) — около 53 рабочих дней, релиз с полировкой и бетой — около 82 рабочих дней full-time. Детали и задачи: [`PLAN.md`](docs/PLAN.md), [`BACKLOG.md`](docs/BACKLOG.md).
 
-**Статус:** Sprint 0 — каркас, Sprint 1 — рецепты, Sprint 2 — покупки и база, Sprint 3 — Firestore-слой, Sprint 4 — план на неделю, Sprint 5 — агрегация и предпросмотр сборки, Sprint 6 — семья, приглашения, шеринг списка, базы и плана, удаление участника и выход. Версия 0.11.0: unit-тесты 107/107, правила Firestore 32/32. Firebase подключён: Google-вход, Firestore, план, офлайн-кэш, два устройства и приглашения проверены на реальном проекте `kitchenflow-1dca3`. Отчёты: [`SPRINT-0.md`](docs/SPRINT-0.md), [`SPRINT-1.md`](docs/SPRINT-1.md), [`SPRINT-2.md`](docs/SPRINT-2.md), [`SPRINT-3.md`](docs/SPRINT-3.md), [`SPRINT-4.md`](docs/SPRINT-4.md), [`SPRINT-5.md`](docs/SPRINT-5.md), [`SPRINT-6.md`](docs/SPRINT-6.md).
+**Статус:** состояние на 13.12.2026. Sprint 0 — каркас, Sprint 1 — рецепты, Sprint 2 — покупки и база, Sprint 3 — Firestore-слой, Sprint 4 — план на неделю, Sprint 5 — агрегация и предпросмотр сборки, Sprint 6 — семья, приглашения, шеринг списка, базы и плана, удаление участника и выход. Версия 0.11.0 (`versionCode = 7`): несколько списков, шеринг рецептов, роли «Семья/Друзья», план по неделям с календарём; unit-тесты 107/107, правила Firestore 32/32. Firebase подключён: Google-вход, Firestore, план, офлайн-кэш, два устройства и приглашения проверены на реальном проекте `kitchenflow-1dca3`. История версий: [`CHANGELOG.md`](CHANGELOG.md). Отчёты: [`SPRINT-0.md`](docs/SPRINT-0.md), [`SPRINT-1.md`](docs/SPRINT-1.md), [`SPRINT-2.md`](docs/SPRINT-2.md), [`SPRINT-3.md`](docs/SPRINT-3.md), [`SPRINT-4.md`](docs/SPRINT-4.md), [`SPRINT-5.md`](docs/SPRINT-5.md), [`SPRINT-6.md`](docs/SPRINT-6.md).
 
 ## Мокап
 

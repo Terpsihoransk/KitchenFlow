@@ -7,21 +7,19 @@
 - Firebase-проект для входа и данных.
 - Node.js 20 — для эмулятора и тестов правил Firestore.
 
-## 2. Локальный SDK
+## 2. Локальный SDK и секреты
 
-`local.properties` уже указывает на SDK этой машины:
+Следующие файлы нужны только на конкретной машине, лежат в `.gitignore` и в репозиторий не попадают:
 
-```properties
-sdk.dir=C\:\\Users\\arsen\\AppData\\Local\\Android\\Sdk
-```
-
-На другой машине путь нужно заменить.
+- `android/local.properties` — путь к Android SDK (`sdk.dir=/home/<user>/Android/Sdk`). Файл создаётся локально, например Android Studio или вручную; в репозитории его нет.
+- `android/app/google-services.json` — Firebase-конфигурация проекта.
+- `android/keystore.properties` и `android/keystore/` — релизный ключ и пароли к нему ([`RELEASE.md`](RELEASE.md)).
 
 ## 3. Firebase
 
 Пошаговая настройка проекта, OAuth, Firestore, офлайн-кэша и двух устройств: [`FIREBASE-SETUP.md`](FIREBASE-SETUP.md).
 
-Коротко: положите `google-services.json` в `android/app/`, задайте `KITCHENFLOW_WEB_CLIENT_ID` в `android/gradle.properties`, задеплойте `firestore.rules` и `firestore.indexes.json`. Проверка конфигурации:
+Коротко: положите `google-services.json` в `android/app/`, задайте `KITCHENFLOW_WEB_CLIENT_ID` в `android/gradle.properties`, задеплойте `firestore.rules` и `firestore.indexes.json`. Проверка конфигурации на Windows:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\scripts\check-firebase.ps1
@@ -31,17 +29,21 @@ powershell -ExecutionPolicy Bypass -File .\scripts\check-firebase.ps1
 
 ## 4. Сборка
 
-```powershell
-cd C:\Users\arsen\KitchenFlow\android
-.\gradlew.bat :app:assembleDebug
+Из корня репозитория (JDK 25 и Android SDK установлены в системе; путь к SDK подставьте свой):
+
+```bash
+cd android
+ANDROID_HOME=$HOME/Android/Sdk ANDROID_SDK_ROOT=$HOME/Android/Sdk JAVA_HOME=/usr/lib/jvm/java-25-openjdk-amd64 \
+  bash ./gradlew :app:assembleDebug
 ```
 
-APK: `app/build/outputs/apk/debug/app-debug.apk`. Релизная подпись, отпечаток ключа и установка: [`RELEASE.md`](RELEASE.md).
+APK: `android/app/build/outputs/apk/debug/app-debug.apk`. Релизная подпись, отпечаток ключа и установка: [`RELEASE.md`](RELEASE.md).
 
 ## 5. Эмуляторы Firebase
 
-```powershell
-cd C:\Users\arsen\KitchenFlow\android
+Из каталога `android`:
+
+```bash
 npx firebase-tools emulators:start --only auth,firestore
 ```
 
@@ -49,7 +51,7 @@ npx firebase-tools emulators:start --only auth,firestore
 
 Тесты правил Firestore (поднимают эмулятор на порту 8180 и гасят его):
 
-```powershell
+```bash
 cd android
 npx firebase-tools emulators:exec --config firebase.rules-test.json --only firestore --project demo-kitchenflow "npm --prefix rules-tests test"
 ```
@@ -62,8 +64,14 @@ npx firebase-tools emulators:exec --config firebase.rules-test.json --only fires
 
 ## 7. Проверка
 
-```powershell
-.\gradlew.bat :app:testDebugUnitTest
+Полная локальная проверка перед push (сборка debug APK и unit-тесты) из корня репозитория:
+
+```bash
+cd android
+ANDROID_HOME=/home/kate/Android/Sdk ANDROID_SDK_ROOT=/home/kate/Android/Sdk JAVA_HOME=/usr/lib/jvm/java-25-openjdk-amd64 \
+  bash ./gradlew :app:assembleDebug :app:testDebugUnitTest --stacktrace
 ```
+
+На другой машине замените путь к SDK и `JAVA_HOME` на свои. Бит исполнения у `gradlew` может отсутствовать, поэтому запуск через `bash ./gradlew`.
 
 CI: `.github/workflows/android.yml` собирает debug APK и запускает unit-тесты без `google-services.json`.

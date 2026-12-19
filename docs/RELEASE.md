@@ -31,17 +31,19 @@ SHA-256:
 
 ## Сборка
 
-```powershell
+```bash
 cd android
-.\gradlew.bat :app:assembleRelease
+ANDROID_HOME=$HOME/Android/Sdk ANDROID_SDK_ROOT=$HOME/Android/Sdk JAVA_HOME=/usr/lib/jvm/java-25-openjdk-amd64 \
+  bash ./gradlew :app:assembleRelease
 ```
 
 APK: `android/app/build/outputs/apk/release/app-release.apk`.
 
 Проверка подписи:
 
-```powershell
-& "$env:LOCALAPPDATA\Android\Sdk\build-tools\37.0.0\apksigner.bat" verify --print-certs android\app\build\outputs\apk\release\app-release.apk
+```bash
+$HOME/Android/Sdk/build-tools/37.0.0/apksigner verify --print-certs \
+  android/app/build/outputs/apk/release/app-release.apk
 ```
 
 R8 выключен (`isMinifyEnabled = false`): Firestore-модели маппятся вручную, но перед публикацией нужно проверить release-сборку на устройстве и только потом включать минификацию.
@@ -50,16 +52,16 @@ R8 выключен (`isMinifyEnabled = false`): Firestore-модели мапп
 
 Debug- и release-сборки подписаны разными ключами, поэтому поверх debug APK релиз не встанет:
 
-```powershell
+```bash
 adb uninstall ru.kitchenflow
-adb install -r android\app\build\outputs\apk\release\app-release.apk
+adb install -r android/app/build/outputs/apk/release/app-release.apk
 ```
 
 После переустановки нужно снова войти в Google-аккаунт. Данные остаются в Firestore.
 
 ## Версия
 
-Текущая версия: `0.11.0` (`versionCode = 7`). Поднимайте `versionCode` при каждом релизе; `versionName` — по смыслу изменений.
+Текущая версия: `0.11.0` (`versionCode = 7`), состояние на 13.12.2026. Поднимайте `versionCode` при каждом релизе; `versionName` — по смыслу изменений.
 
 ## Чек-лист перед раздачей
 
@@ -73,4 +75,4 @@ adb install -r android\app\build\outputs\apk\release\app-release.apk
 - [ ] Бейдж приглашений и отмена отправленного проверены на двух устройствах.
 - [x] Офлайн: отметка без сети сохраняется и уходит после включения сети.
 - [x] `versionCode` и `versionName` обновлены.
-- [x] Release APK 0.10.0 собран, установлен на телефон обновлением, данные сохранились.
+- [ ] Release APK 0.11.0 собран и установлен на телефон; данные сохранились. Предыдущая релизная сборка 0.10.0 собиралась и устанавливалась обновлением.
