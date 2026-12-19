@@ -1,6 +1,6 @@
 # KitchenFlow — план работы
 
-**Статус:** v0.2 · 12.12.2026 · релиз 0.10.0, дальнейшие шаги — [`NEXT.md`](NEXT.md)
+**Статус:** v0.3 · 13.12.2026 · версия 0.11.0, дальнейшие шаги — [`NEXT.md`](NEXT.md)
 **Основа:** [`PRODUCT.md`](PRODUCT.md) · [`SCREENS.md`](SCREENS.md) · [`ARCHITECTURE.md`](ARCHITECTURE.md) · [`DESIGN.md`](DESIGN.md)
 **Детальный список задач:** [`BACKLOG.md`](BACKLOG.md)
 
@@ -30,7 +30,7 @@
 | Восемь иконок групп блюд | SVG в `design-base.html`; Android vector — KF-027 |
 | Архив исследований | [`design-variants.html`](design-variants.html), [`DESIGN-BRIEF.md`](DESIGN-BRIEF.md) — не используется в v1 |
 
-Код ещё не начат. Это нормальная точка старта: сначала решения и каркас, потом фичи.
+Sprint 0–6 и правки по ревью завершены: приложение работает на реальном Firebase (версия 0.11.0, 107 unit-тестов, 32 теста правил Firestore). Дальнейшие шаги — [`NEXT.md`](NEXT.md), отчёты спринтов — [`SPRINT-0.md`](SPRINT-0.md)…[`SPRINT-6.md`](SPRINT-6.md).
 
 ---
 

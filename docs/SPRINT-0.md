@@ -46,9 +46,9 @@ Sprint 1 — рецепты:
 
 ## Запуск
 
-```powershell
-cd C:\Users\arsen\KitchenFlow\android
-.\gradlew.bat :app:assembleDebug
+```bash
+cd android
+bash ./gradlew :app:assembleDebug
 ```
 
 APK: `android/app/build/outputs/apk/debug/app-debug.apk` — 27,2 МБ.
