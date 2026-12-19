@@ -20,7 +20,7 @@ Android-приложение для планирования покупок на
 
 Репозиторий: [github.com/Terpsihoransk/KitchenFlow](https://github.com/Terpsihoransk/KitchenFlow).
 
-Ветка `master` защищена. Каждая доработка идёт через `feature/*`, `fix/*` или `docs/*` и pull request. CI собирает debug APK и запускает unit-тесты на JDK 25. Процесс, правила коммитов и команды: [`CONTRIBUTING.md`](CONTRIBUTING.md).
+Ветка `master` защищена. Каждая доработка идёт через ветку с ID задачи YouTrack (`feature/KF-12-...`, `fix/KF-34-...`, `docs/KF-40-...`) и pull request с заголовком `<ID> <название задачи из YouTrack>` (например, `KF-2 Исправить падение экрана «Семья» из-за дублирующегося ключа в LazyColumn`). CI собирает debug APK и запускает unit-тесты на JDK 25. Процесс, правила коммитов и команды: [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
 ## Документы
 
