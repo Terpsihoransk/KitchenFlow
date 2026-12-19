@@ -11,14 +11,14 @@
 | `docs/...` | документация и скриншоты |
 | `chore/...` | сборка, CI, зависимости |
 
-Имя после префикса — короткое и по делу: `feature/week-plan`, `fix/list-checkpoints`, `docs/sprint-3`.
+После префикса указывается ID задачи из YouTrack (`idReadable`) и короткое имя по делу: `feature/KF-12-week-plan`, `fix/KF-34-list-checkpoints`, `docs/KF-40-sprint-7`, `chore/KF-42-update-ci`.
 
 ## Цикл работы
 
 ```bash
 git switch master
 git pull
-git switch -c feature/short-name
+git switch -c feature/KF-12-week-plan
 
 # изменения, сборка и тесты
 cd android
@@ -27,8 +27,14 @@ cd ..
 
 git add -A
 git commit -m "feat: short description"
-git push -u origin feature/short-name
-gh pr create --base master --fill
+git push -u origin feature/KF-12-week-plan
+gh pr create --base master --title "KF-12 Название задачи из YouTrack" --body "Что сделано и ссылка на задачу YouTrack"
+```
+
+Заголовок PR — ID задачи и её название из YouTrack без двоеточия после ID. Пример:
+
+```text
+KF-2 Исправить падение экрана «Семья» из-за дублирующегося ключа в LazyColumn
 ```
 
 После зелёного CI pull request сливается в `master`:
