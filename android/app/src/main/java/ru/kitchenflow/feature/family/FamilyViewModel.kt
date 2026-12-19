@@ -9,6 +9,7 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -18,6 +19,7 @@ import ru.kitchenflow.core.domain.PendingInvite
 import ru.kitchenflow.core.domain.SentInvite
 import ru.kitchenflow.core.domain.ShareEntityType
 import ru.kitchenflow.core.domain.ShareRole
+import ru.kitchenflow.core.domain.deduplicateByUid
 import ru.kitchenflow.core.domain.looksLikeEmail
 
 @HiltViewModel
@@ -37,6 +39,7 @@ class FamilyViewModel @Inject constructor(
 
     val members: StateFlow<List<Member>> = sharingRepository
         .observeMembers(entityType, entityId)
+        .map { it.deduplicateByUid() }
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5_000),

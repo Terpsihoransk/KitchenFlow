@@ -58,6 +58,7 @@ import ru.kitchenflow.core.domain.PendingInvite
 import ru.kitchenflow.core.domain.SentInvite
 import ru.kitchenflow.core.domain.ShareEntityType
 import ru.kitchenflow.core.domain.ShareRole
+import ru.kitchenflow.core.domain.deduplicateByUid
 import ru.kitchenflow.core.domain.looksLikeEmail
 
 @Composable
@@ -72,13 +73,14 @@ fun FamilyScreen(
     val palette = LocalKfPalette.current
     val entityType = viewModel.entityType
     val members by viewModel.members.collectAsStateWithLifecycle()
+    val uniqueMembers = remember(members) { members.deduplicateByUid() }
     val pendingInvites by viewModel.pendingInvites.collectAsStateWithLifecycle()
     val sentInvites by viewModel.sentInvites.collectAsStateWithLifecycle()
     var showInvite by remember { mutableStateOf(false) }
     var memberToRemove by remember { mutableStateOf<Member?>(null) }
     var inviteToCancel by remember { mutableStateOf<SentInvite?>(null) }
     var showLeave by remember { mutableStateOf(false) }
-    val currentMember = members.firstOrNull { it.isCurrentUser }
+    val currentMember = uniqueMembers.firstOrNull { it.isCurrentUser }
     val isOwner = currentMember?.role == ShareRole.OWNER
     val canLeave = currentMember != null && !isOwner
 
@@ -166,7 +168,7 @@ fun FamilyScreen(
             }
         }
 
-        if (members.isEmpty()) {
+        if (uniqueMembers.isEmpty()) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -194,7 +196,7 @@ fun FamilyScreen(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                items(members, key = { it.uid }) { member ->
+                items(uniqueMembers, key = { "member:${it.uid}" }) { member ->
                     MemberRow(
                         member = member,
                         onRemove = if (isOwner && member.role != ShareRole.OWNER) {
