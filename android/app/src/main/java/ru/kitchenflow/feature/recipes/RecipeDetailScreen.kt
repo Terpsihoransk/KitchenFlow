@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -26,6 +27,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Link
+import androidx.compose.material.icons.outlined.Notes
 import androidx.compose.material.icons.outlined.PlayCircle
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
@@ -50,6 +52,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -177,7 +180,7 @@ fun RecipeDetailScreen(
                         )
                     }
                     if (recipe.notes.isNotEmpty()) {
-                        item { NotesCard(recipe.notes.take(2)) }
+                        item { NotesCard(recipe.notes) }
                     }
                     item { SectionHeader("Ингредиенты", recipe.ingredients.size) }
                     item {
@@ -449,7 +452,15 @@ private fun MetaChip(@DrawableRes icon: Int, text: String) {
     }
 }
 
-internal fun RecipeNote.openableUrl(): String? = url?.trim()?.takeIf { it.isNotEmpty() }
+// Only http(s) links are openable: a URL without a scheme or with another scheme can crash LocalUriHandler.
+internal fun RecipeNote.openableUrl(): String? {
+    val candidate = url?.trim().orEmpty()
+    return candidate.takeIf {
+        OPENABLE_URL_PREFIXES.any { prefix -> candidate.startsWith(prefix, ignoreCase = true) }
+    }
+}
+
+private val OPENABLE_URL_PREFIXES = listOf("http://", "https://")
 
 @Composable
 private fun NotesCard(notes: List<RecipeNote>) {
@@ -472,21 +483,25 @@ private fun NotesCard(notes: List<RecipeNote>) {
                 val url = note.openableUrl()
                 Row(
                     modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
                         .then(
                             if (url != null) {
-                                Modifier.clickable { uriHandler.openUri(url) }
+                                Modifier.clickable {
+                                    runCatching { uriHandler.openUri(url) }
+                                }
                             } else {
                                 Modifier
                             },
                         )
-                        .padding(vertical = 3.dp),
+                        .padding(vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Icon(
-                        imageVector = if (note.type == NoteType.VIDEO) {
-                            Icons.Outlined.PlayCircle
-                        } else {
-                            Icons.Outlined.Link
+                        imageVector = when {
+                            note.type == NoteType.VIDEO -> Icons.Outlined.PlayCircle
+                            url != null -> Icons.Outlined.Link
+                            else -> Icons.Outlined.Notes
                         },
                         contentDescription = null,
                         tint = palette.tagPeachInk,
@@ -497,6 +512,7 @@ private fun NotesCard(notes: List<RecipeNote>) {
                         text = note.title,
                         style = MaterialTheme.typography.bodySmall,
                         color = palette.ink,
+                        textDecoration = if (url != null) TextDecoration.Underline else null,
                     )
                 }
             }

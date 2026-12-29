@@ -36,4 +36,24 @@ class RecipeNoteUrlTest {
 
         assertNull(note.openableUrl())
     }
+
+    @Test
+    fun `url without http scheme or with another scheme is not openable`() {
+        val noScheme = RecipeNote(id = "n1", type = NoteType.LINK, title = "Без схемы", url = "www.youtube.com/watch?v=abc")
+        val ftp = RecipeNote(id = "n2", type = NoteType.LINK, title = "FTP", url = "ftp://example.com/file")
+        val script = RecipeNote(id = "n3", type = NoteType.LINK, title = "Скрипт", url = "javascript:alert(1)")
+        val path = RecipeNote(id = "n4", type = NoteType.LINK, title = "Путь", url = "/recipes/1")
+
+        assertNull(noScheme.openableUrl())
+        assertNull(ftp.openableUrl())
+        assertNull(script.openableUrl())
+        assertNull(path.openableUrl())
+    }
+
+    @Test
+    fun `http scheme check is case insensitive`() {
+        val upper = RecipeNote(id = "n1", type = NoteType.LINK, title = "Ссылка", url = "HTTPS://example.com/a")
+
+        assertEquals("HTTPS://example.com/a", upper.openableUrl())
+    }
 }
