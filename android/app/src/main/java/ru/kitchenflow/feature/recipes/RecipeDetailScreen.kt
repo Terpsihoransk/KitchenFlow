@@ -49,6 +49,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -479,41 +480,48 @@ private fun NotesCard(notes: List<RecipeNote>) {
                 color = palette.tagPeachInk,
             )
             Spacer(Modifier.height(4.dp))
-            notes.forEach { note ->
-                val url = note.openableUrl()
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 48.dp)
-                        .then(
-                            if (url != null) {
-                                Modifier.clickable {
-                                    runCatching { uriHandler.openUri(url) }
-                                }
-                            } else {
-                                Modifier
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                notes.forEach { note ->
+                    val url = note.openableUrl()
+                    val actionIconDescription = when {
+                        url == null -> null
+                        note.type == NoteType.VIDEO -> "Открыть видео"
+                        else -> "Открыть ссылку"
+                    }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .then(
+                                if (url != null) {
+                                    Modifier.clickable(role = Role.Button) {
+                                        runCatching { uriHandler.openUri(url) }
+                                    }
+                                } else {
+                                    Modifier
+                                },
+                            )
+                            .padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            imageVector = when {
+                                note.type == NoteType.VIDEO -> Icons.Outlined.PlayCircle
+                                url != null -> Icons.Outlined.Link
+                                else -> Icons.Outlined.Notes
                             },
+                            contentDescription = actionIconDescription,
+                            tint = palette.tagPeachInk,
+                            modifier = Modifier.size(15.dp),
                         )
-                        .padding(vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(
-                        imageVector = when {
-                            note.type == NoteType.VIDEO -> Icons.Outlined.PlayCircle
-                            url != null -> Icons.Outlined.Link
-                            else -> Icons.Outlined.Notes
-                        },
-                        contentDescription = null,
-                        tint = palette.tagPeachInk,
-                        modifier = Modifier.size(15.dp),
-                    )
-                    Spacer(Modifier.width(7.dp))
-                    Text(
-                        text = note.title,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = palette.ink,
-                        textDecoration = if (url != null) TextDecoration.Underline else null,
-                    )
+                        Spacer(Modifier.width(7.dp))
+                        Text(
+                            text = note.title,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = palette.ink,
+                            textDecoration = if (url != null) TextDecoration.Underline else null,
+                        )
+                    }
                 }
             }
         }
