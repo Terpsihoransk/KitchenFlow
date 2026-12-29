@@ -3,6 +3,7 @@ package ru.kitchenflow.feature.recipes
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -44,6 +45,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -447,9 +449,12 @@ private fun MetaChip(@DrawableRes icon: Int, text: String) {
     }
 }
 
+internal fun RecipeNote.openableUrl(): String? = url?.trim()?.takeIf { it.isNotEmpty() }
+
 @Composable
 private fun NotesCard(notes: List<RecipeNote>) {
     val palette = LocalKfPalette.current
+    val uriHandler = LocalUriHandler.current
     Surface(
         color = palette.tagPeach,
         shape = RoundedCornerShape(12.dp),
@@ -464,8 +469,17 @@ private fun NotesCard(notes: List<RecipeNote>) {
             )
             Spacer(Modifier.height(4.dp))
             notes.forEach { note ->
+                val url = note.openableUrl()
                 Row(
-                    modifier = Modifier.padding(vertical = 3.dp),
+                    modifier = Modifier
+                        .then(
+                            if (url != null) {
+                                Modifier.clickable { uriHandler.openUri(url) }
+                            } else {
+                                Modifier
+                            },
+                        )
+                        .padding(vertical = 3.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Icon(
