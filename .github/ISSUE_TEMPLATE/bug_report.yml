@@ -1,0 +1,25 @@
+name: Сообщение об ошибке
+description: Что-то работает не так, как ожидалось
+title: "[Баг] "
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: Что произошло
+      description: Опишите проблему и шаги воспроизведения
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Что ожидалось
+  - type: input
+    id: env
+    attributes:
+      label: Окружение
+      placeholder: ОС, версия, коммит
+  - type: textarea
+    id: logs
+    attributes:
+      label: Логи и скриншоты
+      render: shell
