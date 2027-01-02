@@ -11,36 +11,44 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import ru.kitchenflow.core.auth.AuthRepository
 import ru.kitchenflow.core.data.demo.DemoBaseBasketRepository
-import ru.kitchenflow.core.data.firestore.FirestoreBaseBasketRepository
+import ru.kitchenflow.core.data.backend.BackendBaseBasketRepository
 import ru.kitchenflow.core.domain.BaseItem
 
 @Singleton
 class BaseBasketRepositoryRouter @Inject constructor(
-    private val firestore: FirestoreBaseBasketRepository,
+    private val backend: BackendBaseBasketRepository,
     private val demo: DemoBaseBasketRepository,
     private val authRepository: AuthRepository,
 ) : BaseBasketRepository {
 
     @OptIn(ExperimentalCoroutinesApi::class)
     private val useFirestore: Flow<Boolean> = authRepository.account
-        .map { it != null && firestore.isAvailable }
+        .map { it != null && backend.isAvailable }
         .distinctUntilChanged()
 
     @OptIn(ExperimentalCoroutinesApi::class)
     override val items: Flow<List<BaseItem>> = useFirestore.flatMapLatest { useRemote ->
         if (useRemote) {
-            firestore.items.catch { emit(emptyList()) }
+            backend.items.catch { emit(emptyList()) }
         } else {
             demo.items
         }
     }
 
+    override val awaiting: Flow<Boolean> = useFirestore.flatMapLatest { useRemote ->
+        if (useRemote) backend.awaiting else demo.awaiting
+    }
+
+    override val canEdit: Flow<Boolean> = useFirestore.flatMapLatest { useRemote ->
+        if (useRemote) backend.canEdit else demo.canEdit
+    }
+
     override suspend fun toggle(id: String): Result<Unit> =
-        if (useFirestore.first()) firestore.toggle(id) else demo.toggle(id)
+        if (useFirestore.first()) backend.toggle(id) else demo.toggle(id)
 
     override suspend fun save(item: BaseItem): Result<Unit> =
-        if (useFirestore.first()) firestore.save(item) else demo.save(item)
+        if (useFirestore.first()) backend.save(item) else demo.save(item)
 
     override suspend fun delete(id: String): Result<Unit> =
-        if (useFirestore.first()) firestore.delete(id) else demo.delete(id)
+        if (useFirestore.first()) backend.delete(id) else demo.delete(id)
 }

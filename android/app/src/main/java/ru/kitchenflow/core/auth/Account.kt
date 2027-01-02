@@ -5,10 +5,5 @@ data class Account(
     val email: String?,
     val displayName: String?,
     val photoUrl: String?,
-    val isAnonymous: Boolean,
+    val isAnonymous: Boolean = false,
 )
-
-sealed interface AuthResult {
-    data class Success(val account: Account) : AuthResult
-    data class Error(val message: String) : AuthResult
-}

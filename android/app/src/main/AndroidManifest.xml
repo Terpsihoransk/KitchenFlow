@@ -14,6 +14,13 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.KitchenFlow">
 
+        <meta-data
+            android:name="com.yandex.auth.CLIENT_ID"
+            android:value="${YANDEX_CLIENT_ID}" />
+        <meta-data
+            android:name="com.yandex.auth.OAUTH_HOST"
+            android:value="oauth.yandex.ru" />
+
         <activity
             android:name=".MainActivity"
             android:exported="true"

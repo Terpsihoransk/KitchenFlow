@@ -15,6 +15,8 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import ru.kitchenflow.core.data.ShoppingListRepository
+import ru.kitchenflow.core.data.sync.SyncManager
+import ru.kitchenflow.core.data.sync.SyncStatus
 import ru.kitchenflow.core.domain.Category
 import ru.kitchenflow.core.domain.ShoppingList
 import ru.kitchenflow.core.domain.ShoppingListSummary
@@ -32,6 +34,9 @@ data class ListUiState(
     val filter: ListFilter = ListFilter.ALL,
     val loading: Boolean = true,
     val refreshing: Boolean = false,
+    val syncStatus: SyncStatus = SyncStatus.SYNCED,
+    val migrationAwaiting: Boolean = false,
+    val canEdit: Boolean = true,
 ) {
     val activeListId: String? get() = list?.id
     val activeList: ShoppingListSummary? get() = lists.firstOrNull { it.id == list?.id }
@@ -40,7 +45,13 @@ data class ListUiState(
 @HiltViewModel
 class ListViewModel @Inject constructor(
     private val repository: ShoppingListRepository,
+    private val syncManager: SyncManager,
 ) : ViewModel() {
+
+    init {
+        syncManager.requestSync()
+        syncManager.requestFlush()
+    }
 
     private val filter = MutableStateFlow(ListFilter.ALL)
     val selectedFilter: StateFlow<ListFilter> = filter.asStateFlow()
@@ -57,18 +68,28 @@ class ListViewModel @Inject constructor(
             initialValue = emptyList(),
         )
 
+    private val syncStatus = syncManager.status.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = SyncStatus.SYNCED,
+    )
+
     val uiState: StateFlow<ListUiState> = combine(
         repository.list,
         lists,
         filter,
         refreshing,
-    ) { list, summaries, activeFilter, isRefreshing ->
+        syncStatus,
+    ) { list, summaries, activeFilter, isRefreshing, status ->
         ListUiState(
             list = list,
             lists = summaries,
             filter = activeFilter,
             loading = list == null,
             refreshing = isRefreshing,
+            syncStatus = status,
+            migrationAwaiting = list?.migrationAwaiting == true,
+            canEdit = list?.canEdit == true,
         )
     }.stateIn(
         scope = viewModelScope,
@@ -115,18 +136,40 @@ class ListViewModel @Inject constructor(
     }
 
     fun toggle(itemId: String) {
+        if (!checkEditable()) return
         viewModelScope.launch {
-            repository.toggle(itemId).onFailure { _events.emit("Не удалось обновить продукт") }
+            repository.toggle(itemId).onFailure {
+                _events.emit(it.message ?: "Не удалось обновить продукт")
+            }
         }
     }
 
     fun delete(itemId: String) {
+        if (!checkEditable()) return
         viewModelScope.launch {
-            repository.deleteItem(itemId).onFailure { _events.emit("Не удалось удалить продукт") }
+            repository.deleteItem(itemId).onFailure {
+                _events.emit(it.message ?: "Не удалось удалить продукт")
+            }
         }
     }
 
+    private fun checkEditable(): Boolean {
+        val state = uiState.value
+        if (state.migrationAwaiting) {
+            viewModelScope.launch {
+                _events.emit("Ждёт переезда других участников — доступно только для чтения")
+            }
+            return false
+        }
+        if (!state.canEdit) {
+            viewModelScope.launch { _events.emit("Только просмотр — недостаточно прав") }
+            return false
+        }
+        return true
+    }
+
     fun update(id: String, name: String, qty: Double?, unit: Unit) {
+        if (!checkEditable()) return
         viewModelScope.launch {
             repository.updateItem(id, name, qty, unit)
                 .onFailure { error ->
@@ -142,9 +185,10 @@ class ListViewModel @Inject constructor(
         listId: String? = null,
         category: Category = Category.OTHER,
     ) {
+        if (!checkEditable()) return
         viewModelScope.launch {
             repository.addItem(name, qty, unit, category, listId)
-                .onFailure { _events.emit("Не удалось добавить продукт") }
+                .onFailure { _events.emit(it.message ?: "Не удалось добавить продукт") }
         }
     }
 }

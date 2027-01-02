@@ -38,11 +38,11 @@ Android-приложение для планирования покупок на
 | [`docs/SPRINT-5.md`](docs/SPRINT-5.md) | Sprint 5: агрегация, предпросмотр сборки, запись после подтверждения |
 | [`docs/SPRINT-6.md`](docs/SPRINT-6.md) | Sprint 6: семья, приглашения по email, роли, база и правила Firestore |
 | [`docs/NEXT.md`](docs/NEXT.md) | Дальнейшие шаги: живой статус синхронизации, проверки, публикация, P2 |
-| [`docs/BUILD.md`](docs/BUILD.md) | Сборка, Firebase, эмуляторы, демо-режим |
+| [`docs/BUILD.md`](docs/BUILD.md) | Сборка, настройка backend и Yandex ID, демо-режим |
 | [`docs/RELEASE.md`](docs/RELEASE.md) | Релизная подпись, отпечаток ключа, сборка и установка APK |
 | [`docs/PRIVACY.md`](docs/PRIVACY.md) | Политика конфиденциальности: данные, хранение, удаление |
-| [`docs/FIREBASE-SETUP.md`](docs/FIREBASE-SETUP.md) | Пошаговое подключение Firebase: проект, OAuth, Firestore, офлайн и два устройства |
-| [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | Архитектура, Firestore, модель данных, агрегация единиц, шеринг, безопасность, этапы |
+| [`docs/FIREBASE-SETUP.md`](docs/FIREBASE-SETUP.md) | Legacy: подключение Firebase до KF-27 (история) |
+| [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | Текущая архитектура Android-клиента на backend (раздел 0) и история плана на Firebase |
 | [`docs/DESIGN.md`](docs/DESIGN.md) | Финальная дизайн-система v1.0: палитра, типографика, компоненты, группы блюд |
 | [`docs/DESIGN-BRIEF.md`](docs/DESIGN-BRIEF.md) | ТЗ на три варианта: экраны, данные, направления, приёмка |
 | [`docs/brand/README.md`](docs/brand/README.md) | Логотип, палитра, правила использования и social preview |
@@ -60,7 +60,7 @@ Android-приложение для планирования покупок на
 
 Ориентир: P0 (MVP для семьи) — около 53 рабочих дней, релиз с полировкой и бетой — около 82 рабочих дней full-time. Детали и задачи: [`PLAN.md`](docs/PLAN.md), [`BACKLOG.md`](docs/BACKLOG.md).
 
-**Статус:** состояние на 13.12.2026. Sprint 0 — каркас, Sprint 1 — рецепты, Sprint 2 — покупки и база, Sprint 3 — Firestore-слой, Sprint 4 — план на неделю, Sprint 5 — агрегация и предпросмотр сборки, Sprint 6 — семья, приглашения, шеринг списка, базы и плана, удаление участника и выход. Версия 0.11.0 (`versionCode = 7`): несколько списков, шеринг рецептов, роли «Семья/Друзья», план по неделям с календарём; unit-тесты 107/107, правила Firestore 32/32. Firebase подключён: Google-вход, Firestore, план, офлайн-кэш, два устройства и приглашения проверены на реальном проекте `kitchenflow-1dca3`. История версий: [`CHANGELOG.md`](CHANGELOG.md). Отчёты: [`SPRINT-0.md`](docs/SPRINT-0.md), [`SPRINT-1.md`](docs/SPRINT-1.md), [`SPRINT-2.md`](docs/SPRINT-2.md), [`SPRINT-3.md`](docs/SPRINT-3.md), [`SPRINT-4.md`](docs/SPRINT-4.md), [`SPRINT-5.md`](docs/SPRINT-5.md), [`SPRINT-6.md`](docs/SPRINT-6.md).
+**Статус:** 02.01.2027, KF-27: Android-клиент переведён с Firebase Auth/Firestore/Google Sign-In на собственный backend `Terpsihoransk/kitchenflow-backend`. Вход по email с кодом и Yandex ID, шифрованное хранение токенов, Room + outbox, SSE-синхронизация, миниатюры рецептов, роли и приглашения через backend, режим только для чтения для `migration_status: awaiting`. Демо-режим на локальных `Demo*` репозиториях сохранён; Firebase-зависимости и `google-services.json` из сборки удалены. Предыдущие спринты: [`SPRINT-0.md`](docs/SPRINT-0.md)–[`SPRINT-6.md`](docs/SPRINT-6.md). Версия 0.11.0 (`versionCode = 7`), история изменений: [`CHANGELOG.md`](CHANGELOG.md).
 
 ## Мокап
 
@@ -95,11 +95,11 @@ Android-приложение для планирования покупок на
 ## Ключевые решения
 
 1. **Kotlin + Jetpack Compose + Material 3.** Один модуль на старте, пакеты по фичам.
-2. **Firebase Auth + Cloud Firestore.** Google-аккаунт, офлайн-кэш, realtime-слушатели. Свой сервер для v1 не нужен.
-3. **Local-first без Room.** Firestore persistent cache уже хранит данные и очередь офлайн-записей. Room появится только при переходе на свой бэкенд.
-4. **Пункт списка — отдельный документ.** Два человека могут отмечать разные продукты без конфликтов.
+2. **Собственный backend `kitchenflow-backend`.** Email+пароль, Yandex ID, семейный доступ по приглашениям; контракт — `openapi.yaml` backend-репозитория. Firebase Auth, Firestore и Google Sign-In в Android больше не используются.
+3. **Local-first: Room + outbox + `/sync`.** Изменения сохраняются локально и уходят идемпотентными `PUT`/`PATCH`/`DELETE`; SSE `/api/v1/events` сигналит `changed`, снимок `/sync` не затирает неотправленные правки, конфликт — last-write-wins.
+4. **Пункт списка — отдельная строка.** Два человека могут отмечать разные продукты без конфликтов.
 5. **Источники продукта — снапшот в пункте.** Тег «Борщ» остаётся, даже если рецепт переименовали или закрыли доступ.
-6. **Google Drive `appDataFolder` не подходит для шеринга.** Папка приватна для аккаунта, файл нельзя расшарить по email, realtime нет. Поэтому общие данные живут в Firestore.
+6. **Токены — в зашифрованном DataStore.** Access/refresh-токены шифруются через Android Keystore (AES-GCM), refresh объединяется в один запрос, после `401` сессия очищается.
 7. **Теги-источники — пастельные метки 9.5–10 sp**, меньше названия продукта. База — шалфейная, ручное — серое, рецепты — шесть пастельных цветов.
 8. **Группа блюда задаёт иконку.** Восемь фиксированных групп: суп, салат, закуска, основное, выпечка, десерт, напиток, другое. Иконки векторные, лежат в APK и работают без сети.
 
@@ -108,18 +108,17 @@ Android-приложение для планирования покупок на
 - Kotlin 2.3.x, JDK 25, AGP 9.2, KSP
 - Compose BOM 2026.04.01, Material 3, Navigation Compose
 - Hilt, Coroutines, Flow
-- Credential Manager + Firebase Auth
-- Cloud Firestore
-- DataStore, kotlinx-datetime, kotlinx.serialization
-- JUnit4, Compose UI Test, Firebase Emulator (rules-tests)
+- OkHttp, kotlinx.serialization, Yandex LoginSDK
+- Room, DataStore, Android Keystore (AES-GCM)
+- JUnit4, Compose UI Test; legacy Firestore rules-tests в репозитории
 
 ## Решения по v1
 
-1. **Шеринг** — совместный чек-лист в реальном времени, общие списки, база и план.
-2. **Бэкенд** — Firebase Auth + Firestore + правила Firestore, без Cloud Functions.
+1. **Шеринг** — совместный чек-лист, общие списки, база, план и рецепты; роли «Владелец / Семья / Друзья».
+2. **Бэкенд** — собственный `kitchenflow-backend`; Firebase Auth/Firestore в Android больше не используются (правила Firestore оставлены в репозитории как legacy).
 3. **Публикация** — пока личная установка; Google Play потребует публичную политику конфиденциальности и Data Safety.
-4. **Импорт рецептов по ссылке, цены, бюджет, фото, тёмная тема** — после v1.
-5. **Анонимный режим** — только посмотреть приложение; данные и шеринг требуют Google-входа.
+4. **Импорт рецептов по ссылке, цены, бюджет, тёмная тема** — после v1; фото рецепта (одна миниатюра) добавлено в KF-27.
+5. **Демо-режим** — только посмотреть приложение на локальных данных; данные и шеринг требуют входа по email или через Yandex ID.
 6. **Приглашения** — по email; deep links отложены.
 
 Дальнейшие шаги: [`docs/NEXT.md`](docs/NEXT.md).

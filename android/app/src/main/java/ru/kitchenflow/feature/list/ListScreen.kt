@@ -57,6 +57,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ru.kitchenflow.R
+import ru.kitchenflow.core.designsystem.KfAwaitingBanner
 import ru.kitchenflow.core.designsystem.KfEmptyState
 import ru.kitchenflow.core.designsystem.KfTag
 import ru.kitchenflow.core.designsystem.LocalKfPalette
@@ -69,6 +70,7 @@ import ru.kitchenflow.core.domain.ShoppingList
 import ru.kitchenflow.core.domain.ShoppingListSummary
 import ru.kitchenflow.core.domain.SourceType
 import ru.kitchenflow.core.domain.Unit as ProductUnit
+import ru.kitchenflow.core.data.sync.SyncStatus
 
 private const val DEFAULT_LIST_TITLE = "Покупки"
 
@@ -212,6 +214,12 @@ fun ListScreen(
                 }
             }
 
+            if (state.migrationAwaiting) {
+                KfAwaitingBanner(
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
+                )
+            }
+
             if (list == null) {
                 Box(
                     modifier = Modifier
@@ -233,7 +241,7 @@ fun ListScreen(
                         .weight(1f),
                 )
             } else {
-                ProgressCard(list, state.refreshing)
+                ProgressCard(list, state.refreshing, state.syncStatus)
                 LazyRow(
                     contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -314,7 +322,7 @@ fun ListScreen(
             }
         }
 
-        Surface(
+        if (state.canEdit) Surface(
             onClick = { showAdd = true },
             color = palette.accent,
             contentColor = Color.White,
@@ -412,7 +420,7 @@ private fun ShoppingListSummary.chipTitle(): String = when {
 }
 
 @Composable
-private fun ProgressCard(list: ShoppingList, refreshing: Boolean) {
+private fun ProgressCard(list: ShoppingList, refreshing: Boolean, syncStatus: SyncStatus) {
     val palette = LocalKfPalette.current
     Surface(
         modifier = Modifier
@@ -462,7 +470,12 @@ private fun ProgressCard(list: ShoppingList, refreshing: Boolean) {
                     modifier = Modifier.weight(1f),
                 )
                 Text(
-                    text = if (refreshing) "Синхронизация…" else "Синхронизировано",
+                    text = when {
+                        refreshing -> "Синхронизация…"
+                        syncStatus == SyncStatus.OFFLINE -> "Офлайн"
+                        syncStatus == SyncStatus.SAVING -> "Сохраняется…"
+                        else -> "Синхронизировано"
+                    },
                     style = MaterialTheme.typography.bodySmall,
                     color = palette.muted2,
                 )

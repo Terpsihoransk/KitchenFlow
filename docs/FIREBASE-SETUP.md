@@ -1,5 +1,7 @@
 # Firebase: подключение и проверка
 
+> **Legacy.** С KF-27 Android-приложение работает с backend KitchenFlow и не использует Firebase Auth, Firestore и Google Sign-In; `google-services.json` и Web Client ID больше не нужны. Документ оставлен как история и справочник по файлам правил, которые ещё лежат в репозитории. Актуальная сборка и настройка — [`BUILD.md`](BUILD.md).
+
 Чек-лист рассчитан на один Firebase-проект и один Android package `ru.kitchenflow`. Шаги идут по порядку. После каждого шага проверяем результат и только потом переходим к следующему.
 
 ## 1. Проект и Android-приложение

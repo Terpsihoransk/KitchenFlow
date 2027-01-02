@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import ru.kitchenflow.core.data.SharingRepository
+import ru.kitchenflow.core.data.sync.SyncManager
 import ru.kitchenflow.core.domain.Member
 import ru.kitchenflow.core.domain.PendingInvite
 import ru.kitchenflow.core.domain.SentInvite
@@ -26,7 +27,13 @@ import ru.kitchenflow.core.domain.looksLikeEmail
 class FamilyViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val sharingRepository: SharingRepository,
+    private val syncManager: SyncManager,
 ) : ViewModel() {
+
+    init {
+        syncManager.requestSync()
+        syncManager.requestFlush()
+    }
 
     /** Сущность, к которой пришли из кнопки «Поделиться». По умолчанию — активный список. */
     val entityType: ShareEntityType = savedStateHandle.get<String>(ARG_ENTITY_TYPE)
@@ -62,6 +69,14 @@ class FamilyViewModel @Inject constructor(
             initialValue = emptyList(),
         )
 
+    val awaiting: StateFlow<Boolean> = sharingRepository
+        .observeAwaiting(entityType, entityId)
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = false,
+        )
+
     private val _events = Channel<String>(Channel.BUFFERED)
     val events: Flow<String> = _events.receiveAsFlow()
 
@@ -87,6 +102,21 @@ class FamilyViewModel @Inject constructor(
                 .onSuccess { _events.send("Приглашение принято") }
                 .onFailure { error ->
                     _events.send(error.message ?: "Не удалось принять приглашение")
+                }
+        }
+    }
+
+    fun changeRole(member: Member, role: ShareRole) {
+        viewModelScope.launch {
+            val targetId = entityId ?: sharingRepository.currentEntityId(entityType)
+            if (targetId == null) {
+                _events.send(missingEntityMessage(entityType))
+                return@launch
+            }
+            sharingRepository.changeMemberRole(entityType, targetId, member.uid, role)
+                .onSuccess { _events.send("Роль изменена") }
+                .onFailure { error ->
+                    _events.send(error.message ?: "Не удалось изменить роль")
                 }
         }
     }

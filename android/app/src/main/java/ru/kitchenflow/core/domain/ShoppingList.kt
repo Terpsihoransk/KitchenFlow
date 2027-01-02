@@ -6,11 +6,14 @@ data class ShoppingList(
     val periodStart: String,
     val periodEnd: String,
     val items: List<ShoppingItem>,
+    val role: ShareRole = ShareRole.OWNER,
+    val migrationAwaiting: Boolean = false,
 ) {
     val checkedCount: Int get() = items.count { it.checked }
     val totalCount: Int get() = items.size
     val remainingCount: Int get() = totalCount - checkedCount
     val progress: Float get() = if (totalCount == 0) 0f else checkedCount.toFloat() / totalCount
+    val canEdit: Boolean get() = role != ShareRole.VIEWER && !migrationAwaiting
 }
 
 data class ShoppingItem(

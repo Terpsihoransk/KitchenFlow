@@ -17,6 +17,7 @@ import kotlinx.coroutines.launch
 import ru.kitchenflow.core.data.PlanRepository
 import ru.kitchenflow.core.data.RecipeRepository
 import ru.kitchenflow.core.data.ShoppingListRepository
+import ru.kitchenflow.core.data.sync.SyncManager
 import ru.kitchenflow.core.domain.MealSlot
 import ru.kitchenflow.core.domain.Plan
 import ru.kitchenflow.core.domain.QuantityFormatter
@@ -31,10 +32,16 @@ data class RecipeDetailUiState(
 @HiltViewModel
 class RecipeDetailViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
-    repository: RecipeRepository,
+    private val repository: RecipeRepository,
     private val shoppingListRepository: ShoppingListRepository,
     private val planRepository: PlanRepository,
+    private val syncManager: SyncManager,
 ) : ViewModel() {
+
+    init {
+        syncManager.requestSync()
+        syncManager.requestFlush()
+    }
 
     private val recipeId: String = checkNotNull(savedStateHandle["recipeId"])
 
@@ -62,6 +69,9 @@ class RecipeDetailViewModel @Inject constructor(
             started = SharingStarted.WhileSubscribed(5_000),
             initialValue = RecipeDetailUiState(),
         )
+
+    suspend fun loadPhoto(recipeId: String, version: Long): Result<ByteArray?> =
+        repository.loadPhoto(recipeId, version)
 
     fun addToList() {
         val recipe = uiState.value.recipe ?: return

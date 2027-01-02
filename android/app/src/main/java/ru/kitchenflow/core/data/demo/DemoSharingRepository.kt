@@ -53,8 +53,13 @@ class DemoSharingRepository @Inject constructor() : SharingRepository {
     override fun observeSentInvites(): Flow<List<SentInvite>> =
         sentInvites.asStateFlow()
 
+    override fun observeAwaiting(entityType: ShareEntityType, entityId: String?): Flow<Boolean> =
+        MutableStateFlow(false)
+
     override suspend fun currentEntityId(entityType: ShareEntityType): String =
         "demo_${entityType.name.lowercase()}"
+
+    override suspend fun refresh(): Result<Unit> = Result.success(Unit)
 
     override suspend fun invite(
         entityType: ShareEntityType,
@@ -102,6 +107,28 @@ class DemoSharingRepository @Inject constructor() : SharingRepository {
             return Result.failure(IllegalStateException("Владельца удалить нельзя"))
         }
         members.update { current -> current.filterNot { it.uid == memberUid } }
+        return Result.success(Unit)
+    }
+
+    override suspend fun changeMemberRole(
+        entityType: ShareEntityType,
+        entityId: String,
+        memberUid: String,
+        role: ShareRole,
+    ): Result<Unit> {
+        val members = membersByType.getValue(entityType)
+        val me = members.value.firstOrNull { it.uid == currentUid }
+        if (me?.role != ShareRole.OWNER) {
+            return Result.failure(IllegalStateException("Менять роли может только владелец"))
+        }
+        val target = members.value.firstOrNull { it.uid == memberUid }
+            ?: return Result.failure(IllegalStateException("Участник не найден"))
+        if (target.role == ShareRole.OWNER) {
+            return Result.failure(IllegalStateException("Роль владельца изменить нельзя"))
+        }
+        members.update { current ->
+            current.map { if (it.uid == memberUid) it.copy(role = role) else it }
+        }
         return Result.success(Unit)
     }
 

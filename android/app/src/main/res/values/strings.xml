@@ -2,19 +2,8 @@
 <resources>
     <string name="app_name">KitchenFlow</string>
 
-    <string name="onboarding_kicker">Покупки без рутины</string>
-    <string name="onboarding_title">Рецепты, план и список покупок в одном месте</string>
-    <string name="onboarding_subtitle">Выберите блюда на неделю. Продукты из рецептов сложатся в один список, а семья увидит те же галочки.</string>
-    <string name="onboarding_benefit_recipes">Свои рецепты, ингредиенты и заметки</string>
-    <string name="onboarding_benefit_list">Список сам собирается из плана и базы</string>
-    <string name="onboarding_benefit_family">Общий доступ для семьи по email</string>
-    <string name="onboarding_google">Войти с Google</string>
-    <string name="onboarding_anonymous">Продолжить без аккаунта</string>
     <string name="onboarding_demo">Открыть демо-режим</string>
-    <string name="onboarding_note">Аккаунт нужен для синхронизации и совместных списков. Без него данные останутся на устройстве.</string>
-    <string name="onboarding_loading">Входим…</string>
-    <string name="onboarding_setup_title">Firebase ещё не настроен</string>
-    <string name="onboarding_setup_message">Добавьте google-services.json и Web Client ID, чтобы включить вход. Пока можно открыть демо-режим и посмотреть каркас.</string>
+    <string name="onboarding_note">Аккаунт нужен для синхронизации и совместных списков. В демо-режиме можно открыть каркас без входа.</string>
 
     <string name="tab_list">Покупки</string>
     <string name="tab_recipes">Рецепты</string>

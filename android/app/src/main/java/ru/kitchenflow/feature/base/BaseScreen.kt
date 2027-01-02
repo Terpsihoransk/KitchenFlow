@@ -49,6 +49,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
 import ru.kitchenflow.R
+import ru.kitchenflow.core.designsystem.KfAwaitingBanner
 import ru.kitchenflow.core.designsystem.KfEmptyState
 import ru.kitchenflow.core.designsystem.LocalKfPalette
 import ru.kitchenflow.core.domain.BaseItem
@@ -107,6 +108,12 @@ fun BaseScreen(
                         )
                     }
                 }
+            }
+
+            if (state.migrationAwaiting) {
+                KfAwaitingBanner(
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
+                )
             }
 
             Surface(
@@ -195,7 +202,7 @@ fun BaseScreen(
             }
         }
 
-        Surface(
+        if (state.canEdit) Surface(
             onClick = { showAdd = true },
             color = palette.accent,
             contentColor = Color.White,

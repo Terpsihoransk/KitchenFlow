@@ -11,27 +11,27 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import ru.kitchenflow.core.auth.AuthRepository
 import ru.kitchenflow.core.data.demo.DemoPlanRepository
-import ru.kitchenflow.core.data.firestore.FirestorePlanRepository
+import ru.kitchenflow.core.data.backend.BackendPlanRepository
 import ru.kitchenflow.core.domain.MealSlot
 import ru.kitchenflow.core.domain.Plan
 import ru.kitchenflow.core.domain.Recipe
 
 @Singleton
 class PlanRepositoryRouter @Inject constructor(
-    private val firestore: FirestorePlanRepository,
+    private val backend: BackendPlanRepository,
     private val demo: DemoPlanRepository,
     private val authRepository: AuthRepository,
 ) : PlanRepository {
 
     @OptIn(ExperimentalCoroutinesApi::class)
     private val useFirestore: Flow<Boolean> = authRepository.account
-        .map { it != null && firestore.isAvailable }
+        .map { it != null && backend.isAvailable }
         .distinctUntilChanged()
 
     @OptIn(ExperimentalCoroutinesApi::class)
     override val plan: Flow<Plan?> = useFirestore.flatMapLatest { useRemote ->
         if (useRemote) {
-            firestore.plan.catch { emit(null) }
+            backend.plan.catch { emit(null) }
         } else {
             demo.plan
         }
@@ -44,17 +44,17 @@ class PlanRepositoryRouter @Inject constructor(
         servings: Int,
     ): Result<Unit> =
         if (useFirestore.first()) {
-            firestore.addRecipe(date, slot, recipe, servings)
+            backend.addRecipe(date, slot, recipe, servings)
         } else {
             demo.addRecipe(date, slot, recipe, servings)
         }
 
     override suspend fun removeEntry(entryId: String): Result<Unit> =
-        if (useFirestore.first()) firestore.removeEntry(entryId) else demo.removeEntry(entryId)
+        if (useFirestore.first()) backend.removeEntry(entryId) else demo.removeEntry(entryId)
 
     override suspend fun updateServings(entryId: String, servings: Int): Result<Unit> =
         if (useFirestore.first()) {
-            firestore.updateServings(entryId, servings)
+            backend.updateServings(entryId, servings)
         } else {
             demo.updateServings(entryId, servings)
         }

@@ -1,7 +1,34 @@
 # KitchenFlow — архитектура v0.1
 
-**Статус:** черновик для обсуждения · декабрь 2026
-**Связанные документы:** [`PRODUCT.md`](PRODUCT.md), [`SCREENS.md`](SCREENS.md), [`DESIGN.md`](DESIGN.md), [`mockup.html`](mockup.html)
+**Статус:** раздел 0 — актуальное состояние после KF-27 (02.01.2027); разделы 1–13 описывают исходный план на Firebase и оставлены как история решений.
+**Связанные документы:** [`PRODUCT.md`](PRODUCT.md), [`SCREENS.md`](SCREENS.md), [`DESIGN.md`](DESIGN.md), [`BUILD.md`](BUILD.md), [`mockup.html`](mockup.html)
+
+---
+
+## 0. Текущая архитектура Android-клиента (KF-27)
+
+Android-клиент переведён с Firebase Auth/Firestore/Google Sign-In на собственный backend `Terpsihoransk/kitchenflow-backend` (контракт — `openapi.yaml`, документация backend — `docs/AUTH.md`, `SYNC.md`, `PHOTOS.md`, `MIGRATION.md`). Firebase-зависимости, плагин `google-services` и `google-services.json` из сборки удалены; демо-режим на локальных `Demo*` репозиториях сохранён.
+
+```
+Compose UI / Hilt ViewModel
+        │
+RepositoryRouter (backend или Demo* по account != null && API_BASE_URL задан)
+        │
+Backend*Repository ── Room (KitchenDatabase, LocalDao) ── outbox
+        │                        ▲
+        │                        │ GET /api/v1/sync, SSE /api/v1/events
+        └── BackendApi / HttpTransport (OkHttp, Bearer, single-flight refresh)
+                     │
+                KitchenFlow backend
+```
+
+- **Конфиг.** `KITCHENFLOW_API_BASE_URL` → `BuildConfig.API_BASE_URL`, `KITCHENFLOW_YANDEX_CLIENT_ID` → `BuildConfig.YANDEX_CLIENT_ID` и meta-data LoginSDK; значения задаются локально/секретами CI и в git не попадают. Пустой адрес — экран «Адрес сервера не настроен» вместо падения.
+- **Вход и сессия.** Email+пароль: регистрация, 6-значный код, вход, сброс пароля, refresh, logout. Yandex ID — официальный Yandex LoginSDK (`com.yandex.android:authsdk`), полученный токен уходит в `POST /api/v1/auth/yandex` как `{access_token}`; без client ID кнопка неактивна с пояснением. Access/refresh-токены хранятся в Preferences DataStore в зашифрованном через Android Keystore (AES-GCM) виде. `SessionManager` объединяет одновременные refresh в один запрос; после `401` и неуспешного refresh сессия очищается и открывается онбординг.
+- **Данные и синхронизация.** Room хранит сущности, строки, членство, приглашения и `outbox`; источник правды для экранов — Room. `SyncManager` на переднем плане (`repeatOnLifecycle STARTED`) подключает SSE `/api/v1/events`, по `changed` запрашивает `GET /api/v1/sync`, а outbox досылает изменения идемпотентными `PUT`/`PATCH`/`DELETE` с backoff и `Retry-After` (только пока приложение активно, без WorkManager). Снимок `/sync` не затирает сущности с `pending = 1` и их членство. Конфликт — last-write-wins. Статусы «Сохраняется…», «Офлайн», «Синхронизировано» строятся по числу записей в outbox и `NetworkMonitor`.
+- **Миграция Firebase.** Android ничего не импортирует. Если в снимке у объекта `migration_status: "awaiting"`, показывается баннер «Ждёт переезда других участников — доступно только чтение», а изменения объекта, строк, фото, ролей, приглашений и выхода блокируются до следующего `/sync` после финализации.
+- **Роли и приглашения.** Backend `owner`/`editor`/`reader` ↔ `ShareRole` `OWNER`/`EDITOR`/`VIEWER` («Владелец»/«Семья»/«Друзья»). `FamilyScreen`/`FamilyViewModel` работают с `GET /api/v1/invites`, accept/decline/cancel, сменой роли, удалением участника и `leave` через backend; экрана привязки способов входа в KF-27 нет.
+- **Фото рецепта.** Одна миниатюра: системный Photo Picker → `PhotoProcessor` (поворот по EXIF, уменьшение до 1080 px по длинной стороне, JPEG качества ~80, ≤ 1 МиБ) → `PUT /api/v1/recipes/{id}/photo` (multipart, owner/editor, только онлайн). Показ — из `GET /api/v1/recipes/{id}/photo?v=photo_version` с Bearer через `PhotoCache` по версии; полный размер и публичные URL не используются. Читатель видит миниатюру, менять не может.
+- **Старые пользователи Google.** В онбординге показывается сообщение, что вход через Google больше не используется, и предложение войти по email из Google-аккаунта или через Yandex ID. Демо-режим доступен в debug-сборке без аккаунта.
 
 ---
 

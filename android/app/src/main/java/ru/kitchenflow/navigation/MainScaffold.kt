@@ -2,6 +2,7 @@ package ru.kitchenflow.navigation
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Badge
@@ -12,11 +13,13 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Snackbar
+import androidx.compose.material3.Surface
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -26,7 +29,10 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -38,6 +44,7 @@ import kotlinx.coroutines.launch
 import ru.kitchenflow.core.auth.Account
 import ru.kitchenflow.core.designsystem.KfOfflineBanner
 import ru.kitchenflow.core.designsystem.LocalKfPalette
+import ru.kitchenflow.core.data.sync.SyncStatus
 import ru.kitchenflow.core.domain.ShareEntityType
 import ru.kitchenflow.feature.base.BaseScreen
 import ru.kitchenflow.feature.family.FamilyScreen
@@ -57,7 +64,16 @@ fun MainScaffold(
 ) {
     val palette = LocalKfPalette.current
     val isOnline by viewModel.isOnline.collectAsStateWithLifecycle()
+    val syncStatus by viewModel.syncStatus.collectAsStateWithLifecycle()
     val pendingInviteCount by viewModel.pendingInviteCount.collectAsStateWithLifecycle()
+    val lifecycleOwner = LocalLifecycleOwner.current
+    LaunchedEffect(lifecycleOwner, isDemo) {
+        if (!isDemo) {
+            lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                viewModel.runForeground()
+            }
+        }
+    }
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
@@ -167,6 +183,18 @@ fun MainScaffold(
         ) {
             if (!isOnline) {
                 KfOfflineBanner()
+            } else if (!isDemo && syncStatus == SyncStatus.SAVING) {
+                Surface(
+                    color = palette.accentSoft,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(
+                        text = "Сохраняется…",
+                        style = androidx.compose.material3.MaterialTheme.typography.labelMedium,
+                        color = palette.accentPress,
+                        modifier = Modifier.padding(horizontal = 18.dp, vertical = 6.dp),
+                    )
+                }
             }
             NavHost(
                 navController = navController,

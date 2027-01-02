@@ -19,9 +19,13 @@ data class Recipe(
     val photoUrl: String? = null,
     val createdAt: Instant = Instant.EPOCH,
     val updatedAt: Instant = Instant.EPOCH,
+    val photoVersion: Long = 0,
+    val role: ShareRole = ShareRole.OWNER,
+    val migrationAwaiting: Boolean = false,
 ) {
     val isShared: Boolean get() = memberUids.size > 1
     val totalMinutes: Int? get() = prepMinutes?.let { prep -> cookMinutes?.let { prep + it } ?: prep }
+    val canEdit: Boolean get() = role != ShareRole.VIEWER && !migrationAwaiting
 }
 
 data class Ingredient(

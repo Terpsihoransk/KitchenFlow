@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import ru.kitchenflow.core.data.RecipeRepository
+import ru.kitchenflow.core.data.sync.SyncManager
 import ru.kitchenflow.core.domain.DishGroup
 import ru.kitchenflow.core.domain.Recipe
 
@@ -24,7 +25,13 @@ data class RecipesUiState(
 @HiltViewModel
 class RecipesViewModel @Inject constructor(
     repository: RecipeRepository,
+    syncManager: SyncManager,
 ) : ViewModel() {
+
+    init {
+        syncManager.requestSync()
+        syncManager.requestFlush()
+    }
 
     private val query = MutableStateFlow("")
     private val dishGroup = MutableStateFlow<DishGroup?>(null)

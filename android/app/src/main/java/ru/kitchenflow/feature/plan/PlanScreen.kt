@@ -68,6 +68,7 @@ import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import ru.kitchenflow.R
+import ru.kitchenflow.core.designsystem.KfAwaitingBanner
 import ru.kitchenflow.core.designsystem.KfEmptyState
 import ru.kitchenflow.core.designsystem.KfIconTile
 import ru.kitchenflow.core.designsystem.KfPrimaryButton
@@ -149,6 +150,11 @@ fun PlanScreen(
                     .clip(RoundedCornerShape(11.dp))
                     .clickable { datePickerOpen = true }
                     .semantics { contentDescription = "Выбрать неделю" },
+            )
+        }
+        if (state.migrationAwaiting) {
+            KfAwaitingBanner(
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
             )
         }
         Row(

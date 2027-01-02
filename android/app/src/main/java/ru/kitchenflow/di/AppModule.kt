@@ -6,7 +6,7 @@ import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import javax.inject.Singleton
 import ru.kitchenflow.core.auth.AuthRepository
-import ru.kitchenflow.core.auth.FirebaseAuthRepository
+import ru.kitchenflow.core.auth.BackendAuthRepository
 import ru.kitchenflow.core.data.BaseBasketRepository
 import ru.kitchenflow.core.data.BaseBasketRepositoryRouter
 import ru.kitchenflow.core.data.PlanRepository
@@ -23,7 +23,7 @@ import ru.kitchenflow.core.data.ShoppingListRepositoryRouter
 abstract class AppModule {
     @Binds
     @Singleton
-    abstract fun bindAuthRepository(impl: FirebaseAuthRepository): AuthRepository
+    abstract fun bindAuthRepository(impl: BackendAuthRepository): AuthRepository
 
     @Binds
     @Singleton

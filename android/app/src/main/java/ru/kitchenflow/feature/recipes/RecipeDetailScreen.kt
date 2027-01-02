@@ -1,6 +1,8 @@
 package ru.kitchenflow.feature.recipes
 
+import android.graphics.BitmapFactory
 import androidx.annotation.DrawableRes
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -47,6 +49,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
@@ -59,6 +63,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.flow.collect
 import ru.kitchenflow.R
+import ru.kitchenflow.core.designsystem.KfAwaitingBanner
 import ru.kitchenflow.core.designsystem.KfPrimaryButton
 import ru.kitchenflow.core.designsystem.KfSecondaryButton
 import ru.kitchenflow.core.designsystem.KfTag
@@ -109,7 +114,7 @@ fun RecipeDetailScreen(
                 color = palette.muted,
             )
             Spacer(Modifier.weight(1f))
-            state.recipe?.let { recipe ->
+            state.recipe?.takeIf { it.canEdit }?.let { recipe ->
                 Surface(
                     onClick = { onEdit(recipe.id) },
                     color = palette.surface,
@@ -166,12 +171,25 @@ fun RecipeDetailScreen(
 
             else -> {
                 val recipe = checkNotNull(state.recipe)
+                if (recipe.migrationAwaiting) {
+                    KfAwaitingBanner(modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
+                }
+                var photoBytes by remember(recipe.id, recipe.photoVersion) {
+                    mutableStateOf<ByteArray?>(null)
+                }
+                LaunchedEffect(recipe.id, recipe.photoVersion) {
+                    photoBytes = if (recipe.photoVersion > 0) {
+                        viewModel.loadPhoto(recipe.id, recipe.photoVersion).getOrNull()
+                    } else {
+                        null
+                    }
+                }
                 LazyColumn(
                     modifier = Modifier.weight(1f),
                     contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    item { RecipeHero(recipe) }
+                    item { RecipeHero(recipe, photoBytes) }
                     item { MetaChips(recipe) }
                     item {
                         Text(
@@ -368,8 +386,13 @@ private fun PlanPickerChip(text: String, selected: Boolean, onClick: () -> Unit)
 }
 
 @Composable
-private fun RecipeHero(recipe: Recipe) {
+private fun RecipeHero(recipe: Recipe, photoBytes: ByteArray?) {
     val palette = LocalKfPalette.current
+    val photo = remember(photoBytes) {
+        photoBytes?.let { data ->
+            runCatching { BitmapFactory.decodeByteArray(data, 0, data.size)?.asImageBitmap() }.getOrNull()
+        }
+    }
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -377,14 +400,28 @@ private fun RecipeHero(recipe: Recipe) {
             .clip(RoundedCornerShape(18.dp))
             .background(palette.accent),
     ) {
-        Icon(
-            painter = painterResource(recipe.dishGroup.iconRes()),
-            contentDescription = null,
-            tint = Color.White.copy(alpha = 0.16f),
-            modifier = Modifier
-                .size(132.dp)
-                .align(Alignment.Center),
-        )
+        if (photo != null) {
+            Image(
+                bitmap = photo,
+                contentDescription = "Миниатюра рецепта",
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = 0.22f)),
+            )
+        } else {
+            Icon(
+                painter = painterResource(recipe.dishGroup.iconRes()),
+                contentDescription = null,
+                tint = Color.White.copy(alpha = 0.16f),
+                modifier = Modifier
+                    .size(132.dp)
+                    .align(Alignment.Center),
+            )
+        }
         Column(
             modifier = Modifier
                 .align(Alignment.BottomStart)
