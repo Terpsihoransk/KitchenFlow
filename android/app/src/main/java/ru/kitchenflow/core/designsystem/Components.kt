@@ -238,8 +238,8 @@ fun KfEmptyState(
     title: String,
     message: String,
     modifier: Modifier = Modifier,
-    primaryText: String,
-    onPrimary: () -> Unit,
+    primaryText: String? = null,
+    onPrimary: () -> Unit = {},
     secondaryText: String? = null,
     onSecondary: (() -> Unit)? = null,
 ) {
@@ -279,13 +279,15 @@ fun KfEmptyState(
             color = palette.muted,
             textAlign = TextAlign.Center,
         )
-        Spacer(Modifier.height(22.dp))
-        KfPrimaryButton(
-            text = primaryText,
-            onClick = onPrimary,
-            icon = R.drawable.ic_calendar,
-            modifier = Modifier.fillMaxWidth(),
-        )
+        if (primaryText != null) {
+            Spacer(Modifier.height(22.dp))
+            KfPrimaryButton(
+                text = primaryText,
+                onClick = onPrimary,
+                icon = R.drawable.ic_calendar,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
         if (secondaryText != null && onSecondary != null) {
             Spacer(Modifier.height(9.dp))
             KfSecondaryButton(

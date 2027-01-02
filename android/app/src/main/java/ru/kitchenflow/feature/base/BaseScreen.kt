@@ -159,7 +159,7 @@ fun BaseScreen(
                     icon = R.drawable.ic_box,
                     title = "База пуста",
                     message = "Добавьте продукты, которые покупаете регулярно",
-                    primaryText = "Добавить продукт",
+                    primaryText = if (state.canEdit) "Добавить продукт" else null,
                     onPrimary = { showAdd = true },
                     modifier = Modifier
                         .fillMaxWidth()

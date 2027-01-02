@@ -39,6 +39,7 @@ Android-приложение для планирования покупок на
 | [`docs/SPRINT-6.md`](docs/SPRINT-6.md) | Sprint 6: семья, приглашения по email, роли, база и правила Firestore |
 | [`docs/NEXT.md`](docs/NEXT.md) | Дальнейшие шаги: живой статус синхронизации, проверки, публикация, P2 |
 | [`docs/BUILD.md`](docs/BUILD.md) | Сборка, настройка backend и Yandex ID, демо-режим |
+| [`docs/KF-27-MANUAL-CHECK.md`](docs/KF-27-MANUAL-CHECK.md) | Ручной сценарий KF-27 на тестовом стенде: вход, офлайн, фото, роли, `awaiting` |
 | [`docs/RELEASE.md`](docs/RELEASE.md) | Релизная подпись, отпечаток ключа, сборка и установка APK |
 | [`docs/PRIVACY.md`](docs/PRIVACY.md) | Политика конфиденциальности: данные, хранение, удаление |
 | [`docs/FIREBASE-SETUP.md`](docs/FIREBASE-SETUP.md) | Legacy: подключение Firebase до KF-27 (история) |
