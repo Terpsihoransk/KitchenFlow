@@ -234,7 +234,7 @@ fun ListScreen(
                     icon = R.drawable.ic_basket,
                     title = "Список пуст",
                     message = "Соберите список из плана или добавьте продукт",
-                    primaryText = "Добавить продукт",
+                    primaryText = if (state.canEdit) "Добавить продукт" else null,
                     onPrimary = { showAdd = true },
                     modifier = Modifier
                         .fillMaxWidth()
