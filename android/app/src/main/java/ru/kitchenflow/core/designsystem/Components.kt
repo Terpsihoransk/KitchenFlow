@@ -351,3 +351,21 @@ fun KfOfflineBanner(modifier: Modifier = Modifier) {
         )
     }
 }
+
+
+@Composable
+fun KfAwaitingBanner(modifier: Modifier = Modifier) {
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        color = Color(0xFFF6EDD3),
+        shape = RoundedCornerShape(12.dp),
+        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFE2CFA0)),
+    ) {
+        Text(
+            text = "Ждёт переезда других участников — доступно только чтение",
+            style = androidx.compose.material3.MaterialTheme.typography.labelMedium,
+            color = Color(0xFF7C6428),
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+        )
+    }
+}

@@ -17,6 +17,10 @@ class DemoBaseBasketRepository @Inject constructor() : BaseBasketRepository {
 
     override val items: Flow<List<BaseItem>> = state.asStateFlow()
 
+    override val awaiting: Flow<Boolean> = MutableStateFlow(false)
+
+    override val canEdit: Flow<Boolean> = MutableStateFlow(true)
+
     override suspend fun toggle(id: String): Result<Unit> {
         state.update { items ->
             items.map {

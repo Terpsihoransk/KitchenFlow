@@ -19,6 +19,7 @@ import ru.kitchenflow.core.data.BaseBasketRepository
 import ru.kitchenflow.core.data.PlanRepository
 import ru.kitchenflow.core.data.RecipeRepository
 import ru.kitchenflow.core.data.ShoppingListRepository
+import ru.kitchenflow.core.data.sync.SyncManager
 import ru.kitchenflow.core.domain.BaseItem
 import ru.kitchenflow.core.domain.DateRangeFormatter
 import ru.kitchenflow.core.domain.MealSlot
@@ -48,6 +49,8 @@ data class PlanUiState(
     val keepChecked: Boolean = true,
     val previewLoading: Boolean = false,
     val applying: Boolean = false,
+    val migrationAwaiting: Boolean = false,
+    val canEdit: Boolean = true,
 ) {
     val weekMealCount: Int get() = weekEntries.size
     val weekRecipeCount: Int get() = weekEntries.map { it.recipeId }.distinct().size
@@ -64,7 +67,13 @@ class PlanViewModel @Inject constructor(
     private val recipeRepository: RecipeRepository,
     private val shoppingListRepository: ShoppingListRepository,
     private val baseBasketRepository: BaseBasketRepository,
+    private val syncManager: SyncManager,
 ) : ViewModel() {
+
+    init {
+        syncManager.requestSync()
+        syncManager.requestFlush()
+    }
 
     private val weekStart = MutableStateFlow(PlanWeek.startOf(LocalDate.now()))
     private val selectedDate = MutableStateFlow<String?>(null)
@@ -140,6 +149,8 @@ class PlanViewModel @Inject constructor(
             keepChecked = state.keepChecked,
             previewLoading = state.loading,
             applying = state.applying,
+            migrationAwaiting = plan?.migrationAwaiting == true,
+            canEdit = plan?.canEdit ?: true,
         )
     }.stateIn(
         scope = viewModelScope,
@@ -162,12 +173,30 @@ class PlanViewModel @Inject constructor(
 
     fun goToCurrentWeek() = moveToWeek(PlanWeek.startOf(LocalDate.now()))
 
+    private fun checkEditable(): Boolean {
+        val state = uiState.value
+        if (state.migrationAwaiting) {
+            viewModelScope.launch {
+                _events.emit(
+                    PlanEvent.Message("Ждёт переезда других участников — доступно только для чтения"),
+                )
+            }
+            return false
+        }
+        if (!state.canEdit) {
+            viewModelScope.launch { _events.emit(PlanEvent.Message("Только просмотр — недостаточно прав")) }
+            return false
+        }
+        return true
+    }
+
     private fun moveToWeek(start: LocalDate) {
         weekStart.value = start
         selectedDate.value = null
     }
 
     fun addRecipe(date: String, slot: MealSlot, recipe: Recipe, servings: Int) {
+        if (!checkEditable()) return
         viewModelScope.launch {
             planRepository.addRecipe(date, slot, recipe, servings).fold(
                 onSuccess = {
@@ -181,6 +210,7 @@ class PlanViewModel @Inject constructor(
     }
 
     fun removeEntry(entryId: String) {
+        if (!checkEditable()) return
         viewModelScope.launch {
             planRepository.removeEntry(entryId).fold(
                 onSuccess = { _events.emit(PlanEvent.Message("Убрано из плана")) },

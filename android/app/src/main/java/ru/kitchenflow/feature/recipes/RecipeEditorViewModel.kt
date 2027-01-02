@@ -1,6 +1,7 @@
 package ru.kitchenflow.feature.recipes
 
 import androidx.lifecycle.SavedStateHandle
+import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -14,6 +15,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import ru.kitchenflow.core.data.RecipeRepository
+import ru.kitchenflow.core.data.photo.PhotoProcessor
+import ru.kitchenflow.core.data.sync.SyncManager
 import ru.kitchenflow.core.domain.DishGroup
 import ru.kitchenflow.core.domain.Ingredient
 import ru.kitchenflow.core.domain.NoteType
@@ -55,13 +58,26 @@ data class RecipeEditorUiState(
     val notes: List<NoteDraft> = emptyList(),
     val error: String? = null,
     val saved: Boolean = false,
+    val migrationAwaiting: Boolean = false,
+    val canEdit: Boolean = true,
+    val photoVersion: Long = 0,
+    val photoPreview: ByteArray? = null,
+    val existingPhoto: ByteArray? = null,
+    val photoDeleteRequested: Boolean = false,
+    val photoProcessing: Boolean = false,
 )
 
 @HiltViewModel
 class RecipeEditorViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val repository: RecipeRepository,
+    private val syncManager: SyncManager,
+    private val photoProcessor: PhotoProcessor,
 ) : ViewModel() {
+    init {
+        syncManager.requestSync()
+        syncManager.requestFlush()
+    }
 
     private val recipeId: String = savedStateHandle["recipeId"] ?: NEW_RECIPE
     private val isNew = recipeId == NEW_RECIPE
@@ -79,12 +95,58 @@ class RecipeEditorViewModel @Inject constructor(
                 } else {
                     original = recipe
                     _uiState.value = recipe.toEditorState()
+                    if (recipe.photoVersion > 0) {
+                        val bytes = repository.loadPhoto(recipe.id, recipe.photoVersion).getOrNull()
+                        _uiState.update { current ->
+                            if (current.photoVersion == recipe.photoVersion) {
+                                current.copy(existingPhoto = bytes)
+                            } else {
+                                current
+                            }
+                        }
+                    }
                 }
             }
         }
     }
 
     fun setTitle(value: String) = _uiState.update { it.copy(title = value, error = null) }
+
+    fun pickPhoto(uri: Uri) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(photoProcessing = true, error = null) }
+            photoProcessor.process(uri).fold(
+                onSuccess = { bytes ->
+                    _uiState.update {
+                        it.copy(
+                            photoPreview = bytes,
+                            photoDeleteRequested = false,
+                            photoProcessing = false,
+                        )
+                    }
+                },
+                onFailure = { error ->
+                    _uiState.update {
+                        it.copy(
+                            photoProcessing = false,
+                            error = error.message ?: "Не удалось обработать фото",
+                        )
+                    }
+                },
+            )
+        }
+    }
+
+    fun removePhoto() = _uiState.update { current ->
+        when {
+            current.photoPreview != null -> current.copy(photoPreview = null)
+            current.photoVersion > 0 -> current.copy(
+                photoDeleteRequested = true,
+                existingPhoto = null,
+            )
+            else -> current
+        }
+    }
 
     fun setDescription(value: String) = _uiState.update { it.copy(description = value) }
 
@@ -140,6 +202,16 @@ class RecipeEditorViewModel @Inject constructor(
         val current = _uiState.value
         val title = current.title.trim()
         val servings = current.servings.toIntOrNull() ?: DEFAULT_SERVINGS
+        if (current.migrationAwaiting) {
+            _uiState.update {
+                it.copy(error = "Ждёт переезда других участников — доступно только для чтения")
+            }
+            return
+        }
+        if (!current.canEdit) {
+            _uiState.update { it.copy(error = "Только просмотр — недостаточно прав") }
+            return
+        }
         if (title.isBlank()) {
             _uiState.update { it.copy(error = "Введите название рецепта") }
             return
@@ -188,17 +260,49 @@ class RecipeEditorViewModel @Inject constructor(
             tags = original?.tags.orEmpty(),
             createdAt = original?.createdAt ?: Instant.now(),
             updatedAt = Instant.now(),
+            photoVersion = original?.photoVersion ?: 0,
+            role = original?.role ?: ru.kitchenflow.core.domain.ShareRole.OWNER,
+            migrationAwaiting = original?.migrationAwaiting ?: false,
         )
 
         viewModelScope.launch {
             _uiState.update { it.copy(saving = true, error = null) }
-            repository.saveRecipe(recipe)
-                .onSuccess { _uiState.update { it.copy(saving = false, saved = true) } }
-                .onFailure { error ->
-                    _uiState.update {
-                        it.copy(saving = false, error = error.message ?: "Не удалось сохранить")
-                    }
+            val saved = repository.saveRecipe(recipe)
+            if (saved.isFailure) {
+                _uiState.update {
+                    it.copy(
+                        saving = false,
+                        error = saved.exceptionOrNull()?.message ?: "Не удалось сохранить",
+                    )
                 }
+                return@launch
+            }
+            val currentState = _uiState.value
+            val preview = currentState.photoPreview
+            val photoResult: Result<*>? = when {
+                preview != null -> repository.uploadPhoto(recipe.id, preview)
+                currentState.photoDeleteRequested -> repository.deletePhoto(recipe.id)
+                else -> null
+            }
+            if (photoResult?.isFailure == true) {
+                _uiState.update {
+                    it.copy(
+                        saving = false,
+                        error = "Рецепт сохранён, но фото не обновилось: " +
+                            (photoResult.exceptionOrNull()?.message ?: "ошибка"),
+                    )
+                }
+            } else {
+                _uiState.update {
+                    it.copy(
+                        saving = false,
+                        saved = true,
+                        error = null,
+                        existingPhoto = preview ?: if (currentState.photoDeleteRequested) null else it.existingPhoto,
+                        photoDeleteRequested = false,
+                    )
+                }
+            }
         }
     }
 
@@ -228,6 +332,9 @@ class RecipeEditorViewModel @Inject constructor(
                 text = it.text.orEmpty(),
             )
         },
+        migrationAwaiting = migrationAwaiting,
+        canEdit = canEdit,
+        photoVersion = photoVersion,
     )
 
     companion object {

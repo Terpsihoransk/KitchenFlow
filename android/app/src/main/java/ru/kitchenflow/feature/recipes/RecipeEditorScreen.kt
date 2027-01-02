@@ -1,5 +1,14 @@
 package ru.kitchenflow.feature.recipes
 
+import android.graphics.BitmapFactory
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -47,6 +56,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ru.kitchenflow.R
+import ru.kitchenflow.core.designsystem.KfAwaitingBanner
 import ru.kitchenflow.core.designsystem.KfPrimaryButton
 import ru.kitchenflow.core.designsystem.LocalKfPalette
 import ru.kitchenflow.core.domain.DishGroup
@@ -62,6 +72,9 @@ fun RecipeEditorScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val palette = LocalKfPalette.current
+    val pickPhoto = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) viewModel.pickPhoto(uri)
+    }
 
     LaunchedEffect(state.saved) {
         if (state.saved) onSaved()
@@ -101,7 +114,7 @@ fun RecipeEditorScreen(
                 color = palette.ink,
                 modifier = Modifier.weight(1f),
             )
-            TextButton(onClick = viewModel::save, enabled = !state.saving && !state.loading) {
+            TextButton(onClick = viewModel::save, enabled = !state.saving && !state.loading && state.canEdit && !state.migrationAwaiting) {
                 if (state.saving) {
                     CircularProgressIndicator(
                         modifier = Modifier.size(16.dp),
@@ -125,6 +138,11 @@ fun RecipeEditorScreen(
             return@Column
         }
 
+        if (state.migrationAwaiting || !state.canEdit) {
+            KfAwaitingBanner(
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
+            )
+        }
         LazyColumn(
             modifier = Modifier.weight(1f),
             contentPadding = androidx.compose.foundation.layout.PaddingValues(
@@ -155,6 +173,17 @@ fun RecipeEditorScreen(
                     modifier = Modifier.fillMaxWidth(),
                     colors = kfFieldColors(),
                     shape = RoundedCornerShape(12.dp),
+                )
+            }
+            item {
+                PhotoEditorSection(
+                    state = state,
+                    onPick = {
+                        pickPhoto.launch(
+                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
+                        )
+                    },
+                    onRemove = viewModel::removePhoto,
                 )
             }
             item {
@@ -312,6 +341,7 @@ fun RecipeEditorScreen(
                     text = "Сохранить рецепт",
                     onClick = viewModel::save,
                     loading = state.saving,
+                    enabled = state.canEdit && !state.migrationAwaiting,
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
@@ -443,3 +473,85 @@ private fun kfFieldColors() = OutlinedTextFieldDefaults.colors(
     focusedContainerColor = LocalKfPalette.current.surface,
     unfocusedContainerColor = LocalKfPalette.current.surface,
 )
+
+
+@Composable
+private fun PhotoEditorSection(
+    state: RecipeEditorUiState,
+    onPick: () -> Unit,
+    onRemove: () -> Unit,
+) {
+    val palette = LocalKfPalette.current
+    val bytes = state.photoPreview ?: state.existingPhoto
+    val bitmap = remember(bytes) {
+        bytes?.let { data ->
+            runCatching { BitmapFactory.decodeByteArray(data, 0, data.size)?.asImageBitmap() }.getOrNull()
+        }
+    }
+    Column(Modifier.fillMaxWidth()) {
+        Text(
+            text = "Фото рецепта",
+            style = MaterialTheme.typography.labelSmall,
+            color = palette.muted,
+        )
+        Spacer(Modifier.height(6.dp))
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(150.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .background(palette.accentSoft),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (bitmap != null) {
+                Image(
+                    bitmap = bitmap,
+                    contentDescription = "Миниатюра рецепта",
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            } else {
+                Icon(
+                    painter = painterResource(R.drawable.ic_basket),
+                    contentDescription = null,
+                    tint = palette.accent,
+                    modifier = Modifier.size(36.dp),
+                )
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+        Text(
+            text = when {
+                state.photoProcessing -> "Обрабатываем фото…"
+                state.photoDeleteRequested -> "Фото будет удалено после сохранения"
+                bytes != null -> "Миниатюра JPEG, до 1080 px по длинной стороне"
+                else -> "Одна миниатюра: JPEG до 1080 px, без обрезки"
+            },
+            style = MaterialTheme.typography.bodySmall,
+            color = if (state.photoDeleteRequested) palette.danger else palette.muted,
+        )
+        if (state.canEdit && !state.migrationAwaiting) {
+            Spacer(Modifier.height(6.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                KfPrimaryButton(
+                    text = if (bytes != null) "Заменить фото" else "Выбрать фото",
+                    onClick = onPick,
+                    enabled = !state.photoProcessing,
+                    modifier = Modifier.weight(1f),
+                )
+                if (bytes != null || state.photoVersion > 0) {
+                    TextButton(
+                        onClick = onRemove,
+                        enabled = !state.photoProcessing && !state.photoDeleteRequested,
+                    ) {
+                        Text("Удалить", color = palette.danger)
+                    }
+                }
+            }
+        }
+    }
+}

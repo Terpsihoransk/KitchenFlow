@@ -18,7 +18,12 @@ interface SharingRepository {
 
     fun observeSentInvites(): Flow<List<SentInvite>>
 
+    /** Ждёт переезда других участников: участники, приглашения и роли только для чтения. */
+    fun observeAwaiting(entityType: ShareEntityType, entityId: String? = null): Flow<Boolean>
+
     suspend fun currentEntityId(entityType: ShareEntityType): String?
+
+    suspend fun refresh(): Result<Unit>
 
     suspend fun invite(
         entityType: ShareEntityType,
@@ -31,6 +36,13 @@ interface SharingRepository {
         entityType: ShareEntityType,
         entityId: String,
         memberUid: String,
+    ): Result<Unit>
+
+    suspend fun changeMemberRole(
+        entityType: ShareEntityType,
+        entityId: String,
+        memberUid: String,
+        role: ShareRole,
     ): Result<Unit>
 
     suspend fun leave(entityType: ShareEntityType): Result<Unit>

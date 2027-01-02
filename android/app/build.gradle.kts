@@ -5,21 +5,21 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.ksp)
     alias(libs.plugins.hilt)
-    alias(libs.plugins.google.services) apply false
 }
 
-// Firebase подключается только когда рядом лежит настоящий google-services.json.
-// Без него проект собирается и запускается, а экран входа объясняет, чего не хватает.
-if (file("google-services.json").exists()) {
-    apply(plugin = "com.google.gms.google-services")
-}
-
-val webClientId = providers.gradleProperty("KITCHENFLOW_WEB_CLIENT_ID")
+// Адрес API и OAuth client ID задаются локально или секретом CI и в git не попадают.
+fun configValue(name: String): String = providers.gradleProperty(name)
+    .orElse(providers.environmentVariable(name))
     .orElse("")
     .get()
+    .trim()
     .replace("\"", "\\\"")
+
+val apiBaseUrl = configValue("KITCHENFLOW_API_BASE_URL").trimEnd('/')
+val yandexClientId = configValue("KITCHENFLOW_YANDEX_CLIENT_ID")
 
 // Релизная подпись лежит вне git: android/keystore.properties и сам keystore.
 val keystoreProperties = Properties().apply {
@@ -38,7 +38,9 @@ android {
         versionCode = 7
         versionName = "0.11.0"
 
-        buildConfigField("String", "WEB_CLIENT_ID", "\"$webClientId\"")
+        buildConfigField("String", "API_BASE_URL", "\"$apiBaseUrl\"")
+        buildConfigField("String", "YANDEX_CLIENT_ID", "\"$yandexClientId\"")
+        manifestPlaceholders["YANDEX_CLIENT_ID"] = yandexClientId
     }
 
     buildFeatures {
@@ -114,20 +116,20 @@ dependencies {
     implementation(libs.hilt.navigation.compose)
     ksp(libs.hilt.compiler)
 
-    implementation(libs.credentials)
-    implementation(libs.credentials.play.services)
-    implementation(libs.googleid)
-    implementation(libs.play.services.auth)
+    implementation(libs.kotlinx.coroutines.android)
+    implementation(libs.kotlinx.serialization.json)
+    implementation(libs.okhttp)
+    implementation(libs.yandex.authsdk)
 
-    implementation(platform(libs.firebase.bom))
-    implementation(libs.firebase.auth)
-    implementation(libs.firebase.firestore)
+    implementation(libs.room.runtime)
+    implementation(libs.room.ktx)
+    ksp(libs.room.compiler)
 
-    implementation(libs.coroutines.play.services)
     implementation(libs.datastore.preferences)
     implementation(libs.core.splashscreen)
 
     testImplementation(libs.junit)
+    testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.androidx.junit)
     androidTestImplementation(platform(libs.compose.bom))
     androidTestImplementation(libs.compose.ui.test.junit4)

@@ -8,4 +8,8 @@ interface RecipeRepository {
     fun observeRecipe(id: String): Flow<Recipe?>
     suspend fun saveRecipe(recipe: Recipe): Result<Unit>
     suspend fun deleteRecipe(id: String): Result<Unit>
+
+    suspend fun uploadPhoto(recipeId: String, jpeg: ByteArray): Result<Long>
+    suspend fun deletePhoto(recipeId: String): Result<Unit>
+    suspend fun loadPhoto(recipeId: String, version: Long): Result<ByteArray?>
 }

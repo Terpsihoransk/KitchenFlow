@@ -48,6 +48,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ru.kitchenflow.R
 import ru.kitchenflow.core.auth.Account
+import ru.kitchenflow.core.designsystem.KfAwaitingBanner
 import ru.kitchenflow.core.designsystem.KfIconTile
 import ru.kitchenflow.core.designsystem.KfPrimaryButton
 import ru.kitchenflow.core.designsystem.KfSecondaryButton
@@ -76,8 +77,10 @@ fun FamilyScreen(
     val uniqueMembers = remember(members) { members.deduplicateByUid() }
     val pendingInvites by viewModel.pendingInvites.collectAsStateWithLifecycle()
     val sentInvites by viewModel.sentInvites.collectAsStateWithLifecycle()
+    val awaiting by viewModel.awaiting.collectAsStateWithLifecycle()
     var showInvite by remember { mutableStateOf(false) }
     var memberToRemove by remember { mutableStateOf<Member?>(null) }
+    var memberToChangeRole by remember { mutableStateOf<Member?>(null) }
     var inviteToCancel by remember { mutableStateOf<SentInvite?>(null) }
     var showLeave by remember { mutableStateOf(false) }
     val currentMember = uniqueMembers.firstOrNull { it.isCurrentUser }
@@ -107,6 +110,11 @@ fun FamilyScreen(
 
         Spacer(Modifier.height(14.dp))
         AccountCard(account = account, isDemo = isDemo)
+
+        if (awaiting) {
+            Spacer(Modifier.height(10.dp))
+            KfAwaitingBanner()
+        }
 
         Spacer(Modifier.height(18.dp))
         if (pendingInvites.isNotEmpty()) {
@@ -152,7 +160,7 @@ fun FamilyScreen(
                 color = palette.muted,
                 modifier = Modifier.weight(1f),
             )
-            TextButton(onClick = { showInvite = true }) {
+            TextButton(onClick = { if (!awaiting) showInvite = true }, enabled = !awaiting) {
                 Icon(
                     imageVector = Icons.Outlined.Add,
                     contentDescription = null,
@@ -199,8 +207,13 @@ fun FamilyScreen(
                 items(uniqueMembers, key = { "member:${it.uid}" }) { member ->
                     MemberRow(
                         member = member,
-                        onRemove = if (isOwner && member.role != ShareRole.OWNER) {
+                        onRemove = if (isOwner && !awaiting && member.role != ShareRole.OWNER) {
                             { memberToRemove = member }
+                        } else {
+                            null
+                        },
+                        onChangeRole = if (isOwner && !awaiting && member.role != ShareRole.OWNER) {
+                            { memberToChangeRole = member }
                         } else {
                             null
                         },
@@ -209,7 +222,7 @@ fun FamilyScreen(
             }
         }
 
-        if (canLeave) {
+        if (canLeave && !awaiting) {
             KfSecondaryButton(
                 text = leaveActionTitle(entityType),
                 onClick = { showLeave = true },
@@ -225,6 +238,17 @@ fun FamilyScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(bottom = 16.dp, top = 8.dp),
+        )
+    }
+
+    memberToChangeRole?.let { member ->
+        ChangeRoleDialog(
+            member = member,
+            onDismiss = { memberToChangeRole = null },
+            onConfirm = { role ->
+                viewModel.changeRole(member, role)
+                memberToChangeRole = null
+            },
         )
     }
 
@@ -285,7 +309,7 @@ private fun AccountCard(account: Account?, isDemo: Boolean) {
     val subtitle = if (isDemo) {
         "Каркас приложения без входа"
     } else {
-        account?.email ?: if (account?.isAnonymous == true) "Анонимный аккаунт" else "Google-аккаунт"
+        account?.email ?: "Аккаунт KitchenFlow"
     }
     val initial = title.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "K"
 
@@ -333,7 +357,11 @@ private fun AccountCard(account: Account?, isDemo: Boolean) {
 }
 
 @Composable
-private fun MemberRow(member: Member, onRemove: (() -> Unit)?) {
+private fun MemberRow(
+    member: Member,
+    onRemove: (() -> Unit)?,
+    onChangeRole: (() -> Unit)? = null,
+) {
     val palette = LocalKfPalette.current
     val name = memberName(member)
     val initial = name.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "K"
@@ -380,7 +408,17 @@ private fun MemberRow(member: Member, onRemove: (() -> Unit)?) {
                 }
             }
             Spacer(Modifier.width(8.dp))
-            RoleTag(member.role)
+            if (onChangeRole != null) {
+                Surface(
+                    onClick = onChangeRole,
+                    color = Color.Transparent,
+                    shape = RoundedCornerShape(7.dp),
+                ) {
+                    RoleTag(member.role)
+                }
+            } else {
+                RoleTag(member.role)
+            }
             if (onRemove != null) {
                 Spacer(Modifier.width(6.dp))
                 Surface(
@@ -778,4 +816,53 @@ private fun ShareRoleChip(role: ShareRole, selected: Boolean, onClick: () -> Uni
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
         )
     }
+}
+
+
+@Composable
+private fun ChangeRoleDialog(
+    member: Member,
+    onDismiss: () -> Unit,
+    onConfirm: (ShareRole) -> Unit,
+) {
+    val palette = LocalKfPalette.current
+    var role by remember { mutableStateOf(member.role) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Роль участника") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    text = memberName(member),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = palette.ink,
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    ShareRoleChip(
+                        role = ShareRole.EDITOR,
+                        selected = role == ShareRole.EDITOR,
+                        onClick = { role = ShareRole.EDITOR },
+                    )
+                    ShareRoleChip(
+                        role = ShareRole.VIEWER,
+                        selected = role == ShareRole.VIEWER,
+                        onClick = { role = ShareRole.VIEWER },
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { onConfirm(role) },
+                enabled = role != member.role && role != ShareRole.OWNER,
+            ) {
+                Text("Сохранить", color = palette.accent)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Отмена", color = palette.muted)
+            }
+        },
+    )
 }

@@ -1,13 +1,11 @@
 package ru.kitchenflow.navigation
 
-import android.app.Activity
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.platform.LocalContext
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ru.kitchenflow.BuildConfig
@@ -20,7 +18,6 @@ fun KitchenFlowRoot(
 ) {
     val account by authViewModel.account.collectAsStateWithLifecycle()
     val authState by authViewModel.uiState.collectAsStateWithLifecycle()
-    val activity = LocalContext.current as? Activity
     var demoMode by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(account) {
@@ -31,8 +28,18 @@ fun KitchenFlowRoot(
         OnboardingScreen(
             state = authState,
             isDemoAvailable = BuildConfig.DEBUG,
-            onGoogle = { activity?.let(authViewModel::signInWithGoogle) },
-            onAnonymous = authViewModel::signInAnonymously,
+            onEmail = authViewModel::setEmail,
+            onPassword = authViewModel::setPassword,
+            onDisplayName = authViewModel::setDisplayName,
+            onCode = authViewModel::setCode,
+            onNewPassword = authViewModel::setNewPassword,
+            onSubmit = authViewModel::submit,
+            onSwitch = authViewModel::switchScreen,
+            onResendVerification = authViewModel::resendVerificationCode,
+            onResendReset = authViewModel::resendResetCode,
+            onYandexToken = authViewModel::signInWithYandex,
+            onYandexError = authViewModel::onYandexError,
+            onYandexCancelled = authViewModel::onYandexCancelled,
             onDemo = { demoMode = true },
         )
     } else {

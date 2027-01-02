@@ -72,3 +72,31 @@ private fun ShareRole.privilege(): Int = when (this) {
 private val EMAIL_PATTERN = Regex("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$")
 
 fun String.looksLikeEmail(): Boolean = EMAIL_PATTERN.matches(trim().lowercase())
+
+
+fun ShareEntityType.toApiValue(): String = when (this) {
+    ShareEntityType.RECIPE -> "recipe"
+    ShareEntityType.LIST -> "list"
+    ShareEntityType.BASE -> "base"
+    ShareEntityType.PLAN -> "plan"
+}
+
+fun apiShareEntityType(value: String): ShareEntityType = when (value.lowercase()) {
+    "recipe" -> ShareEntityType.RECIPE
+    "list" -> ShareEntityType.LIST
+    "base" -> ShareEntityType.BASE
+    "plan" -> ShareEntityType.PLAN
+    else -> ShareEntityType.LIST
+}
+
+fun ShareRole.toApiRole(): String = when (this) {
+    ShareRole.OWNER -> "owner"
+    ShareRole.EDITOR -> "editor"
+    ShareRole.VIEWER -> "reader"
+}
+
+fun apiShareRole(value: String): ShareRole = when (value.lowercase()) {
+    "owner" -> ShareRole.OWNER
+    "editor" -> ShareRole.EDITOR
+    else -> ShareRole.VIEWER
+}

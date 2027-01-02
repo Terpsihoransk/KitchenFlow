@@ -26,9 +26,12 @@ data class Plan(
     val startDate: String,
     val endDate: String,
     val entries: List<PlanEntry>,
+    val role: ShareRole = ShareRole.OWNER,
+    val migrationAwaiting: Boolean = false,
 ) {
     val mealCount: Int get() = entries.size
     val recipeCount: Int get() = entries.map { it.recipeId }.distinct().size
+    val canEdit: Boolean get() = role != ShareRole.VIEWER && !migrationAwaiting
 
     fun entriesFor(date: String): List<PlanEntry> =
         entries.filter { it.date == date }.sortedBy { it.slot.order }

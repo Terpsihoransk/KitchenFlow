@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Локальный тестовый стенд работает по HTTP; release остаётся только на HTTPS. -->
+    <application android:usesCleartextTraffic="true" />
+</manifest>
