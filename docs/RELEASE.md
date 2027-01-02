@@ -27,14 +27,16 @@ SHA-256:
 34:09:41:BC:52:88:EE:6E:90:F0:CB:CC:B2:DE:B8:22:B0:9D:83:34:CE:BD:CD:0B:C4:54:9B:F0:0E:59:50:9E
 ```
 
-Отпечаток нужно добавить в Firebase: Project settings → Your apps → Android `ru.kitchenflow` → Add fingerprint. Без него Google-вход в релизной сборке падает с `ApiException: 10`.
+С KF-27 приложение не использует Firebase и Google-вход. Для Yandex ID этот SHA-256 (и отпечаток debug-ключа) зарегистрирован в приложении Yandex OAuth `KitchenFlow` с платформой Android, package `ru.kitchenflow`.
 
 ## Сборка
+
+Адрес backend и Yandex client ID в release-сборке задаются свойствами Gradle или секретами CI (см. [`BUILD.md`](BUILD.md)), адрес стенда в git не коммитится:
 
 ```bash
 cd android
 ANDROID_HOME=$HOME/Android/Sdk ANDROID_SDK_ROOT=$HOME/Android/Sdk JAVA_HOME=/usr/lib/jvm/java-25-openjdk-amd64 \
-  bash ./gradlew :app:assembleRelease
+  bash ./gradlew :app:assembleRelease -PKITCHENFLOW_API_BASE_URL=https://<backend>
 ```
 
 APK: `android/app/build/outputs/apk/release/app-release.apk`.
@@ -46,7 +48,7 @@ $HOME/Android/Sdk/build-tools/37.0.0/apksigner verify --print-certs \
   android/app/build/outputs/apk/release/app-release.apk
 ```
 
-R8 выключен (`isMinifyEnabled = false`): Firestore-модели маппятся вручную, но перед публикацией нужно проверить release-сборку на устройстве и только потом включать минификацию.
+R8 выключен (`isMinifyEnabled = false`): перед публикацией нужно проверить release-сборку на устройстве (в том числе kotlinx.serialization и Room) и только потом включать минификацию.
 
 ## Установка на телефон
 
@@ -57,13 +59,15 @@ adb uninstall ru.kitchenflow
 adb install -r android/app/build/outputs/apk/release/app-release.apk
 ```
 
-После переустановки нужно снова войти в Google-аккаунт. Данные остаются в Firestore.
+После переустановки нужно снова войти в аккаунт KitchenFlow (email или Yandex ID). Данные хранятся на backend и приходят через `/sync`.
 
 ## Версия
 
 Текущая версия: `0.11.0` (`versionCode = 7`), состояние на 13.12.2026. Поднимайте `versionCode` при каждом релизе; `versionName` — по смыслу изменений.
 
 ## Чек-лист перед раздачей
+
+Чек-лист 0.11.0 (Firebase) сохранён как история; ручные проверки KF-27 на тестовом стенде (эмулятор «Гигабита», `MAIL_MODE=log`, два пользователя, фото, `awaiting`, Yandex ID) ещё не пройдены — см. [`BACKLOG.md`](BACKLOG.md), KF-27-R1.
 
 - [x] Отпечаток нового релизного ключа добавлен в Firebase (20.12.2026).
 - [ ] Google-вход работает в release-сборке.
