@@ -67,7 +67,7 @@ adb install -r android/app/build/outputs/apk/release/app-release.apk
 
 ## Чек-лист перед раздачей
 
-Чек-лист 0.11.0 (Firebase) сохранён как история; ручные проверки KF-27 на тестовом стенде (эмулятор «Гигабита», `MAIL_MODE=log`, два пользователя, фото, `awaiting`, Yandex ID) ещё не пройдены — см. [`BACKLOG.md`](BACKLOG.md), KF-27-R1.
+Чек-лист 0.11.0 (Firebase) сохранён как история. Ручной прогон KF-27 на временном стенде (`MAIL_MODE=log`, эмулятор «Гигабита») описан в [`KF-27-MANUAL-CHECK.md`](KF-27-MANUAL-CHECK.md); остались вход через Yandex ID с реальным аккаунтом и проверка читателя на втором устройстве — см. [`BACKLOG.md`](BACKLOG.md), KF-27-R1.
 
 - [x] Отпечаток нового релизного ключа добавлен в Firebase (20.12.2026).
 - [ ] Google-вход работает в release-сборке.
