@@ -82,6 +82,8 @@ class RecipeEditorViewModel @Inject constructor(
     private val recipeId: String = savedStateHandle["recipeId"] ?: NEW_RECIPE
     private val isNew = recipeId == NEW_RECIPE
     private var original: Recipe? = null
+    // id нового рецепта стабилен между повторами сохранения: при ошибке фото рецепт не дублируется.
+    private val newRecipeId: String = UUID.randomUUID().toString()
 
     private val _uiState = MutableStateFlow(RecipeEditorUiState(isNew = isNew, loading = !isNew))
     val uiState: StateFlow<RecipeEditorUiState> = _uiState.asStateFlow()
@@ -110,9 +112,17 @@ class RecipeEditorViewModel @Inject constructor(
         }
     }
 
-    fun setTitle(value: String) = _uiState.update { it.copy(title = value, error = null) }
+    private fun updateEditable(transform: (RecipeEditorUiState) -> RecipeEditorUiState) {
+        _uiState.update { state ->
+            if (state.canEdit && !state.migrationAwaiting) transform(state) else state
+        }
+    }
+
+    fun setTitle(value: String) = updateEditable { it.copy(title = value, error = null) }
 
     fun pickPhoto(uri: Uri) {
+        val state = _uiState.value
+        if (!state.canEdit || state.migrationAwaiting) return
         viewModelScope.launch {
             _uiState.update { it.copy(photoProcessing = true, error = null) }
             photoProcessor.process(uri).fold(
@@ -137,7 +147,7 @@ class RecipeEditorViewModel @Inject constructor(
         }
     }
 
-    fun removePhoto() = _uiState.update { current ->
+    fun removePhoto() = updateEditable { current ->
         when {
             current.photoPreview != null -> current.copy(photoPreview = null)
             current.photoVersion > 0 -> current.copy(
@@ -148,34 +158,34 @@ class RecipeEditorViewModel @Inject constructor(
         }
     }
 
-    fun setDescription(value: String) = _uiState.update { it.copy(description = value) }
+    fun setDescription(value: String) = updateEditable { it.copy(description = value) }
 
-    fun setDishGroup(value: DishGroup) = _uiState.update { it.copy(dishGroup = value) }
+    fun setDishGroup(value: DishGroup) = updateEditable { it.copy(dishGroup = value) }
 
-    fun addIngredient() = _uiState.update {
+    fun addIngredient() = updateEditable {
         it.copy(ingredients = it.ingredients + IngredientDraft())
     }
 
     fun updateIngredient(id: String, transform: (IngredientDraft) -> IngredientDraft) =
-        _uiState.update { state ->
+        updateEditable { state ->
             state.copy(ingredients = state.ingredients.map { if (it.id == id) transform(it) else it })
         }
 
-    fun removeIngredient(id: String) = _uiState.update { state ->
+    fun removeIngredient(id: String) = updateEditable { state ->
         state.copy(ingredients = state.ingredients.filterNot { it.id == id })
     }
 
-    fun addStep() = _uiState.update { it.copy(steps = it.steps + StepDraft()) }
+    fun addStep() = updateEditable { it.copy(steps = it.steps + StepDraft()) }
 
-    fun updateStep(id: String, value: String) = _uiState.update { state ->
+    fun updateStep(id: String, value: String) = updateEditable { state ->
         state.copy(steps = state.steps.map { if (it.id == id) it.copy(text = value) else it })
     }
 
-    fun removeStep(id: String) = _uiState.update { state ->
+    fun removeStep(id: String) = updateEditable { state ->
         state.copy(steps = state.steps.filterNot { it.id == id })
     }
 
-    fun setNoteText(value: String) = _uiState.update { state ->
+    fun setNoteText(value: String) = updateEditable { state ->
         val existing = state.notes.firstOrNull { it.type == NoteType.TEXT }
         val notes = when {
             existing == null -> if (value.isBlank()) {
@@ -190,11 +200,11 @@ class RecipeEditorViewModel @Inject constructor(
         state.copy(notes = notes)
     }
 
-    fun updateNote(id: String, transform: (NoteDraft) -> NoteDraft) = _uiState.update { state ->
+    fun updateNote(id: String, transform: (NoteDraft) -> NoteDraft) = updateEditable { state ->
         state.copy(notes = state.notes.map { if (it.id == id) transform(it) else it })
     }
 
-    fun removeNote(id: String) = _uiState.update { state ->
+    fun removeNote(id: String) = updateEditable { state ->
         state.copy(notes = state.notes.filterNot { it.id == id })
     }
 
@@ -218,7 +228,7 @@ class RecipeEditorViewModel @Inject constructor(
         }
 
         val recipe = Recipe(
-            id = original?.id ?: UUID.randomUUID().toString(),
+            id = original?.id ?: newRecipeId,
             ownerUid = original?.ownerUid.orEmpty(),
             memberUids = original?.memberUids.orEmpty(),
             title = title,
@@ -277,6 +287,8 @@ class RecipeEditorViewModel @Inject constructor(
                 }
                 return@launch
             }
+            // Рецепт уже существует на сервере/локально: повтор сохранения не создаёт вторую сущность.
+            original = recipe
             val currentState = _uiState.value
             val preview = currentState.photoPreview
             val photoResult: Result<*>? = when {
@@ -288,6 +300,7 @@ class RecipeEditorViewModel @Inject constructor(
                 _uiState.update {
                     it.copy(
                         saving = false,
+                        isNew = false,
                         error = "Рецепт сохранён, но фото не обновилось: " +
                             (photoResult.exceptionOrNull()?.message ?: "ошибка"),
                     )

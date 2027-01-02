@@ -169,6 +169,7 @@ class ListViewModel @Inject constructor(
     }
 
     fun update(id: String, name: String, qty: Double?, unit: Unit) {
+        if (!checkEditable()) return
         viewModelScope.launch {
             repository.updateItem(id, name, qty, unit)
                 .onFailure { error ->

@@ -47,7 +47,8 @@ fun ApiException.userMessage(): String = when (code) {
     "yandex_email_required" -> "В аккаунте Яндекса нет email"
     "identity_linked", "identity_already_linked" -> "Способ входа уже привязан"
     "last_identity" -> "Нельзя отвязать последний способ входа"
-    "invalid_multipart", "photo_too_large", "unsupported_image", "invalid_image" ->
-        message.takeIf { it.isNotBlank() } ?: "Не удалось загрузить фото"
+    "photo_too_large" -> "Фото больше 1 МиБ — выберите другое"
+    "unsupported_image" -> "Формат фото не поддерживается"
+    "invalid_image", "invalid_multipart" -> "Не удалось загрузить фото: файл повреждён или неверного формата"
     else -> message.takeIf { it.isNotBlank() } ?: "Ошибка сервера"
 }

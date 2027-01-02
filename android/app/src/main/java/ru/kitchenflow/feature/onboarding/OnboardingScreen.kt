@@ -545,8 +545,7 @@ private fun YandexSection(
         }
         Spacer(Modifier.height(4.dp))
         Text(
-            text = "Yandex ID пока не настроен: не задан KITCHENFLOW_YANDEX_CLIENT_ID. " +
-                "Войдите по email.",
+            text = "Вход через Yandex ID пока не настроен в этой сборке. Войдите по email.",
             style = MaterialTheme.typography.bodySmall,
             color = palette.muted2,
         )

@@ -40,6 +40,12 @@ class PhotoCache @Inject constructor(
         }
     }
 
+    fun clearAll() {
+        runCatching {
+            dir.listFiles()?.forEach { it.delete() }
+        }
+    }
+
     private fun file(recipeId: String, version: Long): File {
         val safe = recipeId.lowercase().replace(Regex("[^a-z0-9_-]"), "_")
         return File(dir, "${safe}_$version.jpg")

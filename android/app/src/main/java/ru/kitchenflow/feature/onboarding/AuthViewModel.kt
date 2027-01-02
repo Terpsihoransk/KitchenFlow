@@ -54,8 +54,6 @@ class AuthViewModel @Inject constructor(
         initialValue = null,
     )
 
-    val isConfigured: Boolean = repository.isConfigured
-
     private val _uiState = MutableStateFlow(
         AuthUiState(
             setupRequired = !repository.isConfigured,

@@ -86,6 +86,7 @@ fun FamilyScreen(
     val currentMember = uniqueMembers.firstOrNull { it.isCurrentUser }
     val isOwner = currentMember?.role == ShareRole.OWNER
     val canLeave = currentMember != null && !isOwner
+    val canInvite = !awaiting && currentMember != null && currentMember.role != ShareRole.VIEWER
 
     LaunchedEffect(Unit) {
         viewModel.events.collect { message -> onSoon(message) }
@@ -160,18 +161,18 @@ fun FamilyScreen(
                 color = palette.muted,
                 modifier = Modifier.weight(1f),
             )
-            TextButton(onClick = { if (!awaiting) showInvite = true }, enabled = !awaiting) {
+            TextButton(onClick = { if (canInvite) showInvite = true }, enabled = canInvite) {
                 Icon(
                     imageVector = Icons.Outlined.Add,
                     contentDescription = null,
-                    tint = palette.accent,
+                    tint = if (canInvite) palette.accent else palette.muted2,
                     modifier = Modifier.size(16.dp),
                 )
                 Spacer(Modifier.width(4.dp))
                 Text(
                     text = "Пригласить",
                     style = MaterialTheme.typography.labelMedium,
-                    color = palette.accent,
+                    color = if (canInvite) palette.accent else palette.muted2,
                 )
             }
         }

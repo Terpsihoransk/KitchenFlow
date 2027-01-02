@@ -2,6 +2,7 @@ package ru.kitchenflow.core.data.session
 
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -70,6 +71,8 @@ class SessionManager @Inject constructor(
             if (current != null) {
                 authApi.logout(current.accessToken, current.refreshToken)
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (_: Exception) {
             // Локальный выход должен работать и без сети.
         }

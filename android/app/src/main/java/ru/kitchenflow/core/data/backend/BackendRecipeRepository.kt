@@ -1,7 +1,6 @@
 package ru.kitchenflow.core.data.backend
 
 import java.time.Instant
-import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.Flow
@@ -218,6 +217,4 @@ class BackendRecipeRepository @Inject constructor(
         )
     }
 
-    @Suppress("unused")
-    private fun newId(): String = UUID.randomUUID().toString().lowercase()
 }

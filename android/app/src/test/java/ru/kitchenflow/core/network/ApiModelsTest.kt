@@ -101,6 +101,14 @@ class ApiModelsTest {
         ).toApiException(json)
         assertEquals("Ждёт переезда других участников — доступно только чтение", awaiting.userMessage())
 
+        val photo = HttpResponse(
+            status = 422,
+            body = """{"code":"photo_too_large","message":"photo must be at most 1 MB"}""".toByteArray(),
+            contentType = "application/json",
+            retryAfterSeconds = null,
+        ).toApiException(json)
+        assertEquals("Фото больше 1 МиБ — выберите другое", photo.userMessage())
+
         val unknown = ApiException(500, "internal_error", "boom")
         assertTrue(unknown.userMessage().isNotBlank())
         assertNull(ApiException(500, "internal_error", "").retryAfterSeconds)

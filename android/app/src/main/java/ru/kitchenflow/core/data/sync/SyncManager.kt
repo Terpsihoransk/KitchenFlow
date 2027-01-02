@@ -96,7 +96,9 @@ class SyncManager @Inject constructor(
 
     suspend fun syncNow() {
         if (!apiConfig.isConfigured || sessionManager.currentSession() == null) return
-        syncMutex.withLock { performSync() }
+        syncMutex.withLock {
+            flushMutex.withLock { performSync() }
+        }
     }
 
     suspend fun flushNow(): Boolean {
@@ -122,7 +124,13 @@ class SyncManager @Inject constructor(
             for (request in syncRequests) {
                 if (sessionManager.currentSession() != null) {
                     syncMutex.withLock {
-                        runCatching { performSync() }
+                        try {
+                            performSync()
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (_: Throwable) {
+                            // Сбой синхронизации повторится при следующем запросе или возврате сети.
+                        }
                     }
                 }
             }
